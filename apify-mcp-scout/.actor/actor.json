@@ -1,0 +1,12 @@
+{
+  "actorSpecification": 1,
+  "name": "mcp-scout",
+  "title": "MCP Scout — find the right MCP server for any task",
+  "description": "Describe your task in plain language and get the best matching MCP servers, ranked and deduplicated across registries, with ready-to-paste install commands and JSON configs.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "defaultMemoryMbytes": 512,
+  "minMemoryMbytes": 256,
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile"
+}

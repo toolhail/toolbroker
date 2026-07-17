@@ -1,0 +1,29 @@
+{
+  "title": "MCP Scout input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "query": {
+      "title": "Task description",
+      "type": "string",
+      "editor": "textarea",
+      "description": "Describe what you need in plain language, e.g. 'send messages to Slack channels' or 'query a Postgres database'.",
+      "prefill": "scrape a website and extract structured data"
+    },
+    "maxResults": {
+      "title": "Max results",
+      "type": "integer",
+      "description": "How many ranked matches to return (1-25).",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 25
+    },
+    "requireRemote": {
+      "title": "Hosted remotes only",
+      "type": "boolean",
+      "description": "Only return servers with a hosted remote endpoint (usable immediately, no local install).",
+      "default": false
+    }
+  },
+  "required": ["query"]
+}
