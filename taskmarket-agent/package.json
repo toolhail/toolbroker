@@ -1,0 +1,10 @@
+{
+  "name": "taskmarket-worker",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Claude-orchestrated worker for taskmarket.dev. Wraps the official CLI; hard human-approval gate on all money-moving actions.",
+  "scripts": {
+    "scan": "node src/worker.js scan",
+    "dry-run": "node src/worker.js dry-run"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "mcp-scout",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Describe your task, get the best MCP servers with ready-to-paste configs.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node test/local-test.js"
+  },
+  "dependencies": {
+    "apify": "^3.2.6"
+  }
+}

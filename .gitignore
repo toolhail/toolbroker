@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Secrets — NEVER commit
+.env
+**/.env
+*.local
+
+# Keep templates
+!.env.example
+!**/.env.example
+
+# Runtime / generated
+ledger.jsonl
+**/ledger.jsonl
+test-ledger.jsonl
+**/test-ledger.jsonl
+storage/
+**/storage/
+apify_storage/
+**/apify_storage/
+.agents/
+**/.agents/
+
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,20 @@
+{
+  "name": "mcp-scout-server",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "MCP server that finds the right MCP server for any task. The free front door of ToolBroker.",
+  "bin": {
+    "mcp-scout-server": "src/server.js"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/smoke.js",
+    "test:proxy": "node test/proxy-test.js",
+    "test:billing": "node test/billing-test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "stripe": "^22.3.2"
+  }
+}
