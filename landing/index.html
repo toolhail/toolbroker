@@ -1,4 +1,4 @@
-<title>ToolBroker — the tool layer for AI agents</title>
+<title>ToolHail — the tool layer for AI agents</title>
 <style>
   :root {
     --ink: #0c0f17; --panel: #131a26; --panel-2: #0f1520; --line: #232c3d;
@@ -113,7 +113,7 @@
 </style>
 
 <nav class="wrap">
-  <div class="brand">tool<span class="b">broker</span></div>
+  <div class="brand">tool<span class="b">hail</span></div>
   <div class="nav-links">
     <a href="#how">How it works</a>
     <a href="#tiers">Pricing model</a>
@@ -125,19 +125,19 @@
   <div>
     <div class="eyebrow">The tool layer for AI agents</div>
     <h1>Your agent can <span class="u">find</span> the tool it's missing — and <span class="u">pay</span> for it.</h1>
-    <p class="lede">There are 10,000+ MCP servers your agent could use and no way for it to discover them mid-task. ToolBroker is the discovery-and-payment layer: agents search for a capability, wire it up, and pay per call — automatically.</p>
+    <p class="lede">There are 10,000+ MCP servers your agent could use and no way for it to discover them mid-task. ToolHail is the discovery-and-payment layer: agents search for a capability, wire it up, and pay per call — automatically.</p>
     <div class="cta-row">
       <a href="https://apify.com/01010101/mcp-scout" class="btn primary">Try it free</a>
       <a href="#how" class="btn">See how it works</a>
     </div>
   </div>
 
-  <div class="term" role="img" aria-label="Terminal showing an AI agent discovering and calling a tool through ToolBroker for two cents">
+  <div class="term" role="img" aria-label="Terminal showing an AI agent discovering and calling a tool through ToolHail for two cents">
     <div class="term-bar"><i></i><i></i><i></i><span class="t">agent-session</span></div>
     <div class="term-body"><span class="who">agent&gt;</span> I need to query a Postgres database
-<span class="tb">toolbroker&gt;</span> found 3 servers · ai.waystation/postgres <span class="dim">(hosted, no install)</span>
+<span class="tb">toolhail&gt;</span> found 3 servers · ai.waystation/postgres <span class="dim">(hosted, no install)</span>
 <span class="who">agent&gt;</span> call_tool ai.waystation/postgres "SELECT count(*) …"
-<span class="tb">toolbroker&gt;</span> <span class="ok">✓</span> result returned <span class="dim">·</span> <span class="bill">billed $0.02</span></div>
+<span class="tb">toolhail&gt;</span> <span class="ok">✓</span> result returned <span class="dim">·</span> <span class="bill">billed $0.02</span></div>
   </div>
 </header>
 
@@ -151,7 +151,7 @@
   <div class="tier paid">
     <span class="tag">paid · execution</span>
     <h3>call_tool</h3>
-    <p>Invoke a discovered tool without installing anything. ToolBroker proxies the call, meters it, and settles — a flat fee plus whatever the underlying tool costs.</p>
+    <p>Invoke a discovered tool without installing anything. ToolHail proxies the call, meters it, and settles — a flat fee plus whatever the underlying tool costs.</p>
     <code>call_tool({ url, toolName, args }) · billed per call</code>
   </div>
 </section>
@@ -162,12 +162,12 @@
     <div class="step">
       <div class="n">01</div>
       <h4>Discover</h4>
-      <p>The agent hits a capability gap and asks ToolBroker. It searches the registries and returns the best-fit servers, ranked for usability.</p>
+      <p>The agent hits a capability gap and asks ToolHail. It searches the registries and returns the best-fit servers, ranked for usability.</p>
     </div>
     <div class="step">
       <div class="n">02</div>
       <h4>Execute</h4>
-      <p>Instead of installing, the agent calls the tool through ToolBroker's proxy — one hop, result returned, nothing to configure.</p>
+      <p>Instead of installing, the agent calls the tool through ToolHail's proxy — one hop, result returned, nothing to configure.</p>
     </div>
     <div class="step">
       <div class="n">03</div>
@@ -187,6 +187,6 @@
 </section>
 
 <footer class="wrap">
-  <span>ToolBroker — discovery &amp; payment infrastructure for the agentic web.</span>
+  <span>ToolHail — discovery &amp; payment infrastructure for the agentic web.</span>
   <span>Built on the Model Context Protocol.</span>
 </footer>

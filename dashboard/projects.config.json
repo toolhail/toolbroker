@@ -10,7 +10,7 @@
     },
     {
       "id": "gateway",
-      "name": "ToolBroker Gateway",
+      "name": "ToolHail Gateway",
       "platform": "MCP + Stripe",
       "status": "sandbox",
       "source": { "type": "ledger", "path": "../gateway/ledger.jsonl" },
