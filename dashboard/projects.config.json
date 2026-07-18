@@ -1,0 +1,28 @@
+{
+  "projects": [
+    {
+      "id": "apify-mcp-scout",
+      "name": "MCP Scout",
+      "platform": "Apify Store",
+      "status": "live",
+      "source": { "type": "apify", "actorId": "ihyAHQHa4Posi5oqH", "unitPriceUsd": 0.02 },
+      "note": "Pay-per-event MCP server search. Revenue via Apify (needs APIFY_TOKEN to auto-pull; else manual)."
+    },
+    {
+      "id": "gateway",
+      "name": "ToolBroker Gateway",
+      "platform": "MCP + Stripe",
+      "status": "sandbox",
+      "source": { "type": "ledger", "path": "../gateway/ledger.jsonl" },
+      "note": "Discovery + paid call_tool proxy. Revenue via Stripe meter events; local ledger is the audit trail."
+    },
+    {
+      "id": "taskmarket-agent",
+      "name": "Taskmarket Worker",
+      "platform": "taskmarket.dev (Base)",
+      "status": "parked",
+      "source": { "type": "none" },
+      "note": "Worker scaffold, parked. Funded Base wallet ready."
+    }
+  ]
+}

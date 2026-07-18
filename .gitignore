@@ -14,6 +14,7 @@ node_modules/
 # Runtime / generated
 ledger.jsonl
 **/ledger.jsonl
+dashboard/data.js
 test-ledger.jsonl
 **/test-ledger.jsonl
 storage/

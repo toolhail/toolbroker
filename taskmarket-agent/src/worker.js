@@ -26,10 +26,13 @@ const READ_VERBS = new Set(['task list', 'task get', 'address', 'wallet balance'
 const GOOD_TAG = /(text|write|writing|research|summar|translat|code|review|data|analysis|classify|extract)/i;
 // Task signals we refuse outright.
 const REFUSE = /(private key|seed|password|credential|secret|login|kyc|deposit to|send funds|transfer to|withdraw|onchain payment|buy|purchase|physical|ship|call this number|execute|run this)/i;
+// Strip control/ANSI chars from untrusted task text before printing to a terminal.
+const clean = (s) => String(s ?? '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
 
 function runCli(args, { allowMoneyMove = false } = {}) {
+  // Exact-verb match only (single-token verbs must be whole-string reads).
   const verb = `${args[0] ?? ''} ${args[1] ?? ''}`.trim();
-  const isRead = READ_VERBS.has(verb) || READ_VERBS.has(args[0]);
+  const isRead = READ_VERBS.has(verb) || (args.length === 1 && READ_VERBS.has(args[0]));
   if (!isRead && !allowMoneyMove) {
     throw new Error(`Refused to run non-read verb "${verb}" without explicit approval.`);
   }
@@ -70,12 +73,13 @@ async function main() {
       .sort((a, b) => Number(b.fit) - Number(a.fit));
     console.log(`\n${tasks.length} open tasks; ${ranked.filter((r) => r.fit).length} look doable:\n`);
     for (const r of ranked) {
-      const flag = r.fit ? '✅' : '⛔';
-      console.log(`${flag} [${r.task.mode}] reward ${r.task.reward} — ${String(r.task.description).slice(0, 80)}`);
+      const flag = r.fit ? '[OK]' : '[skip]';
+      // clean(): task text is untrusted — never let it emit raw control/ANSI to the terminal.
+      console.log(`${flag} [${clean(r.task.mode)}] reward ${r.task.reward} — ${clean(r.task.description).slice(0, 80)}`);
       console.log(`     ${r.reason}`);
     }
     if (mode === 'dry-run') {
-      console.log('\n(dry-run) A real run would draft deliverables for the ✅ tasks and STOP for your approval before any claim/submit.');
+      console.log('\n(dry-run) A real run would draft deliverables for the doable tasks and STOP for your approval before any claim/submit.');
     }
     return;
   }

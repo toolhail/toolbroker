@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ToolBroker — Revenue & Usage</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #141922; --panel2: #1b212c; --line: #242c3a;
+    --text: #e6edf3; --muted: #8b98a9; --accent: #7c6cff; --accent2: #22d3a6;
+    --live: #22d3a6; --sandbox: #f5c451; --parked: #6b7688;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 22px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  h1 .dot { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .kpi .val { font-size: 30px; font-weight: 650; margin-top: 6px; }
+  .kpi .val.rev { color: var(--accent2); }
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 26px 4px 12px; }
+  .projects { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .proj { display: flex; flex-direction: column; gap: 12px; }
+  .proj .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .proj .name { font-weight: 640; font-size: 16px; }
+  .proj .plat { color: var(--muted); font-size: 12px; }
+  .badge { font-size: 11px; font-weight: 640; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; letter-spacing: .4px; }
+  .badge.live { background: rgba(34,211,166,.14); color: var(--live); }
+  .badge.sandbox { background: rgba(245,196,81,.14); color: var(--sandbox); }
+  .badge.parked { background: rgba(107,118,136,.16); color: var(--parked); }
+  .proj .figs { display: flex; gap: 22px; }
+  .proj .fig .n { font-size: 22px; font-weight: 640; }
+  .proj .fig .n.rev { color: var(--accent2); }
+  .proj .fig .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .metrics { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font-size: 12px; color: var(--muted); }
+  .chip b { color: var(--text); font-weight: 600; }
+  .note { color: var(--muted); font-size: 12px; }
+  .bar-row { display: grid; grid-template-columns: 160px 1fr 70px; align-items: center; gap: 12px; margin: 9px 0; }
+  .bar-row .lbl { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--accent), var(--accent2)); min-width: 2px; }
+  .bar-row .amt { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  td.ok { color: var(--live); } td.fail { color: #ff6b6b; }
+  td .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); font-size: 12px; }
+  .amt-usd { font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); padding: 18px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ToolBroker<span class="dot">.</span> Dashboard</h1>
+      <div class="sub">Revenue &amp; usage across all projects</div>
+    </div>
+    <div class="sub" id="generated"></div>
+  </header>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="section-title">Revenue by project</div>
+  <div class="card" id="chart"></div>
+
+  <div class="section-title">Projects</div>
+  <div class="grid projects" id="projects"></div>
+
+  <div class="section-title">Recent activity</div>
+  <div class="card" style="padding:6px 6px 2px"><div id="activity"></div></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+  const D = window.DASHBOARD_DATA || { totals:{}, projects:[], generatedAt:null };
+  const usd = (n) => n == null ? "—" : "$" + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const num = (n) => n == null ? "—" : Number(n).toLocaleString();
+  const el = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  document.getElementById("generated").textContent =
+    D.generatedAt ? "updated " + new Date(D.generatedAt).toLocaleString() : "";
+
+  const kpis = [
+    { label: "Total revenue", val: usd(D.totals.revenueUsd), rev: true },
+    { label: "Total usage (calls)", val: num(D.totals.calls) },
+    { label: "Active projects", val: (D.totals.liveProjects ?? "—") + " / " + (D.totals.totalProjects ?? "—") },
+  ];
+  document.getElementById("kpis").append(...kpis.map(k =>
+    el(`<div class="card kpi"><div class="label">${k.label}</div><div class="val ${k.rev?"rev":""}">${k.val}</div></div>`)));
+
+  // Chart
+  const withRev = D.projects.filter(p => (p.revenueUsd || 0) > 0);
+  const max = Math.max(1, ...withRev.map(p => p.revenueUsd));
+  const chart = document.getElementById("chart");
+  if (withRev.length) {
+    withRev.forEach(p => chart.append(el(
+      `<div class="bar-row"><div class="lbl">${p.name}</div><div><div class="bar" style="width:${Math.max(2,(p.revenueUsd/max)*100)}%"></div></div><div class="amt">${usd(p.revenueUsd)}</div></div>`)));
+  } else {
+    chart.append(el(`<div class="empty">No revenue recorded yet — it will appear here as calls are billed.</div>`));
+  }
+
+  // Project cards
+  const pc = document.getElementById("projects");
+  D.projects.forEach(p => {
+    const metrics = Object.entries(p.metrics || {})
+      .map(([k, v]) => `<span class="chip">${k} <b>${v}</b></span>`).join("");
+    pc.append(el(`
+      <div class="card proj">
+        <div class="top">
+          <div><div class="name">${p.name}</div><div class="plat">${p.platform || ""}</div></div>
+          <span class="badge ${p.status}">${p.status}</span>
+        </div>
+        <div class="figs">
+          <div class="fig"><div class="n rev">${usd(p.revenueUsd)}</div><div class="k">revenue</div></div>
+          <div class="fig"><div class="n">${num(p.calls)}</div><div class="k">usage</div></div>
+        </div>
+        <div class="metrics">${metrics || ""}</div>
+        ${p.note ? `<div class="note">${p.note}</div>` : ""}
+      </div>`));
+  });
+
+  // Recent activity (merged)
+  const rows = D.projects.flatMap(p => (p.recent || []).map(r => ({ ...r, project: p.name })))
+    .sort((a, b) => new Date(b.ts) - new Date(a.ts)).slice(0, 15);
+  const act = document.getElementById("activity");
+  if (rows.length) {
+    act.append(el(`<table><thead><tr><th>Time</th><th>Project</th><th>Tool</th><th>Target</th><th>Status</th><th style="text-align:right">Charged</th></tr></thead>
+      <tbody>${rows.map(r => `<tr>
+        <td class="mono">${new Date(r.ts).toLocaleString()}</td>
+        <td>${esc(r.project)}</td>
+        <td>${esc(r.tool)}</td>
+        <td><span class="mono">${esc((r.target||"").slice(0,32))}</span></td>
+        <td class="${r.ok?"ok":"fail"}">${r.ok?"ok":"failed"}</td>
+        <td style="text-align:right" class="amt-usd">${usd(r.usd)}</td></tr>`).join("")}</tbody></table>`));
+  } else {
+    act.append(el(`<div class="empty">No activity yet.</div>`));
+  }
+</script>
+</body>
+</html>
