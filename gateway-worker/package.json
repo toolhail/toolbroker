@@ -1,0 +1,16 @@
+{
+  "name": "toolhail-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "agents": "^0.17.4",
+    "stripe": "^22.3.2",
+    "zod": "^4.4.3"
+  }
+}

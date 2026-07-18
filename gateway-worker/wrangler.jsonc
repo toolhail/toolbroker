@@ -1,0 +1,13 @@
+{
+  "name": "toolhail-gateway",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "MCP_OBJECT", "class_name": "ToolHailMCP" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["ToolHailMCP"] }
+  ],
+  "observability": { "enabled": true }
+}
