@@ -1,44 +1,51 @@
-# X/Twitter launch thread (paste one tweet per line block)
+# X/Twitter launch thread (one tweet per block)
 
 ---
 
-There are 10,000+ MCP servers your AI agent could be using right now.
+Your AI agent could use 10,000+ MCP servers.
 
-It uses none of them, because it has no idea they exist.
+It uses almost none — it can't discover them, and can't use them without a human wiring them up.
 
-I built a fix: MCP Scout — a search engine for MCP servers that agents can query for 2 cents. 🧵
-
----
-
-The problem: when Claude/Cursor hits a task with no tool for it, a HUMAN has to go registry-crawling, compare half-documented servers, and hand-write configs.
-
-The agent that needed the tool just… waits.
+I built ToolHail to fix both. It's live, and your agent can add it in one line. 🧵
 
 ---
 
-MCP Scout: describe the task in plain language → get ranked MCP servers from multiple registries, deduped, with the exact `claude mcp add` command and JSON config ready to paste.
+Point any MCP client at it:
 
-Hosted remotes rank first — zero install, agents can use them instantly.
+claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp
 
----
-
-The fun part: it runs on @apify, so it's callable BY agents via MCP.
-
-Agent hits a capability gap → asks MCP Scout → wires up the tool → keeps working.
-
-Self-extending agents, today, for $0.02 a search.
+Now your agent has two tools 👇
 
 ---
 
-The rails for agents PAYING for things are built (ACP, x402, Agent Pay…).
+find_mcp_server (free): describe a task → ranked MCP servers from every registry, deduped, with paste-ready config.
 
-What's missing is the layer that tells agents what's worth paying for.
+Hosted remotes rank first, so an agent can use them with zero install.
 
-Discovery is the front door of agentic commerce. MCP Scout is my v1.
+"query a Postgres database" → the right server + setup, instantly.
 
 ---
 
-Try it (free tier covers your first searches):
-https://apify.com/01010101/mcp-scout
+call_tool (paid): invoke a discovered tool WITHOUT installing anything.
 
-Built solo, shipped in a day. Next: a gateway where discovery is free and agents pay per call. Follow along 👇
+ToolHail proxies the call and meters it. The agent pays per use.
+
+So the loop is: gap → find → call → keep working. No human in the middle.
+
+---
+
+The rails for agents *paying* (ACP, x402, Agent Pay…) are built.
+
+What's missing is the layer that tells an agent what's worth paying for — and lets it use the thing on the spot.
+
+Discovery + execution is the front door of agentic commerce.
+
+---
+
+Discovery is free. Execution is metered so an agent can just use it.
+
+Try it: https://toolhail.com
+Add the gateway: https://mcp.toolhail.com/mcp
+Discovery engine on @apify: https://apify.com/01010101/mcp-scout
+
+Built solo, shipped fast. Follow along 👇
