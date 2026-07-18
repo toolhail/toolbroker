@@ -90,7 +90,9 @@ const totals = {
 const payload = { generatedAt: new Date().toISOString(), totals, projects };
 await writeFile(
   path.join(__dirname, 'data.js'),
-  `window.DASHBOARD_DATA = ${JSON.stringify(payload, null, 2)};\n`,
+  // Escape "<" so a ledger-derived string can never break out of the <script> tag,
+  // even if this data is ever inlined into HTML instead of loaded externally.
+  `window.DASHBOARD_DATA = ${JSON.stringify(payload, null, 2).replace(/</g, '\\u003c')};\n`,
   'utf8'
 );
 console.log(`data.js written — ${projects.length} projects, $${totals.revenueUsd} total revenue, ${totals.calls} calls.`);

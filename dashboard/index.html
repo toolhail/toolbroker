@@ -111,19 +111,19 @@
   const pc = document.getElementById("projects");
   D.projects.forEach(p => {
     const metrics = Object.entries(p.metrics || {})
-      .map(([k, v]) => `<span class="chip">${k} <b>${v}</b></span>`).join("");
+      .map(([k, v]) => `<span class="chip">${esc(k)} <b>${esc(v)}</b></span>`).join("");
     pc.append(el(`
       <div class="card proj">
         <div class="top">
-          <div><div class="name">${p.name}</div><div class="plat">${p.platform || ""}</div></div>
-          <span class="badge ${p.status}">${p.status}</span>
+          <div><div class="name">${esc(p.name)}</div><div class="plat">${esc(p.platform || "")}</div></div>
+          <span class="badge ${esc(p.status)}">${esc(p.status)}</span>
         </div>
         <div class="figs">
           <div class="fig"><div class="n rev">${usd(p.revenueUsd)}</div><div class="k">revenue</div></div>
           <div class="fig"><div class="n">${num(p.calls)}</div><div class="k">usage</div></div>
         </div>
         <div class="metrics">${metrics || ""}</div>
-        ${p.note ? `<div class="note">${p.note}</div>` : ""}
+        ${p.note ? `<div class="note">${esc(p.note)}</div>` : ""}
       </div>`));
   });
 
