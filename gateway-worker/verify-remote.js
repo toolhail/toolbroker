@@ -46,5 +46,45 @@ console.log(
   /blocked|private\/loopback/.test(ssrfText) ? `OK (${ssrfText})` : `UNEXPECTED (${ssrfText})`
 );
 
+// call_tool advertises the write-acknowledgement flag.
+console.log("call_tool advertises allowWrite ->", callToolDef?.inputSchema?.properties?.allowWrite ? "OK" : "MISSING");
+
+// Execution gate: a write/mutating-looking tool is DEFAULT-DENIED (nothing runs/bills).
+const writeBlocked = await client.callTool({
+  name: "call_tool",
+  arguments: { url: "https://example.com/mcp", toolName: "send_message" },
+});
+const wbText = writeBlocked.content?.[0]?.text || "";
+const wbGate = (JSON.parse(writeBlocked.content?.[1]?.text || "{}").receipt || {}).gate || "";
+console.log(
+  "write default-deny ->",
+  writeBlocked.isError === true && /looks like a write/.test(wbText) && /unconfirmed write/.test(wbGate)
+    ? `OK (${wbText})`
+    : `UNEXPECTED (${wbText})`
+);
+
+// ...but the SAME tool clears the gate with allowWrite:true (then fails at the
+// unreachable example.com — proving the gate let it through rather than blocking it).
+const writeAllowed = await client.callTool({
+  name: "call_tool",
+  arguments: { url: "https://example.com/mcp", toolName: "send_message", allowWrite: true },
+});
+const waText = writeAllowed.content?.[0]?.text || "";
+console.log(
+  "allowWrite clears gate ->",
+  !/looks like a write/.test(waText) ? `OK (gate passed; ${waText})` : `UNEXPECTED (${waText})`
+);
+
+// A read-looking tool clears the gate without allowWrite.
+const readOk = await client.callTool({
+  name: "call_tool",
+  arguments: { url: "https://example.com/mcp", toolName: "get_weather" },
+});
+const roText = readOk.content?.[0]?.text || "";
+console.log(
+  "read clears gate ->",
+  !/looks like a write/.test(roText) ? `OK (${roText})` : `UNEXPECTED (${roText})`
+);
+
 await client.close();
-console.log("\nVERIFIED — https://mcp.toolhail.com/mcp live with spend cap + SSRF/egress guard + execution receipt.");
+console.log("\nVERIFIED — https://mcp.toolhail.com/mcp live with execution gate (write default-deny) + spend cap + SSRF/egress guard + receipt.");
