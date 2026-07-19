@@ -5,6 +5,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "mcp.toolhail.com", "custom_domain": true }],
   "workers_dev": true,
+  // Public config (safe to commit). Secrets (STRIPE_API_KEY) go via `wrangler secret put`.
+  "vars": {
+    "TOOLHAIL_FEE_USD": "0.02"
+    // "TOOLHAIL_ALLOWED_HOSTS": "example.com,foo.com"  // optional egress allowlist (subdomains included); unset = any public https host
+  },
   "durable_objects": {
     "bindings": [{ "name": "MCP_OBJECT", "class_name": "ToolHailMCP" }]
   },

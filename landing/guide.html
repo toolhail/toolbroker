@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How AI agents discover and pay for tools (2026 guide) — ToolHail</title>
+<meta name="description" content="A practical 2026 guide to how AI agents discover MCP servers at runtime — the three discovery models, the registries that matter (mcp.so, Smithery, Glama, the official MCP registry), and how metered execution lets an agent pay per call.">
+<meta name="keywords" content="how AI agents discover tools, MCP server discovery, MCP registry, find MCP server, runtime tool discovery, agent tool payments, Model Context Protocol, mcp.so, Smithery, Glama">
+<link rel="canonical" href="https://toolhail.com/guide">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0c0f17">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ToolHail">
+<meta property="og:title" content="How AI agents discover and pay for tools (2026 guide)">
+<meta property="og:description" content="The three ways agents discover MCP servers, the registries that matter in 2026, and how metered execution lets an agent pay per call.">
+<meta property="og:url" content="https://toolhail.com/guide">
+<meta property="og:image" content="https://toolhail.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How AI agents discover and pay for tools (2026 guide)">
+<meta name="twitter:description" content="The three ways agents discover MCP servers, the registries that matter in 2026, and how metered execution works.">
+<meta name="twitter:image" content="https://toolhail.com/og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://toolhail.com/guide#article",
+      "headline": "How AI agents discover and pay for tools (2026 guide)",
+      "description": "A practical guide to runtime MCP tool discovery: the three discovery models, the registries that matter in 2026, and how metered execution lets an agent pay per call.",
+      "datePublished": "2026-07-19",
+      "dateModified": "2026-07-19",
+      "author": { "@type": "Organization", "name": "ToolHail", "url": "https://toolhail.com/" },
+      "publisher": { "@type": "Organization", "name": "ToolHail", "url": "https://toolhail.com/", "logo": "https://toolhail.com/og.png" },
+      "mainEntityOfPage": "https://toolhail.com/guide",
+      "about": ["Model Context Protocol", "AI agents", "tool discovery", "MCP registries"]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://toolhail.com/guide#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How do AI agents discover MCP servers?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "There are three models. (1) Manual configuration: a developer hard-codes the servers into the agent's config. (2) Direct connection: the agent connects to a known MCP server over stdio or Streamable HTTP and the server returns its tool list. (3) Registry-based discovery: the agent queries an MCP registry in natural language at runtime and gets back ranked, relevant servers. Registry-based discovery is what lets an agent find a tool it wasn't pre-configured with, mid-task."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which MCP registries matter in 2026?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The four that carry the most servers and traffic are mcp.so, Smithery (smithery.ai), Glama (glama.ai/mcp), and the community awesome-mcp-servers list on GitHub, alongside the official MCP registry (registry.modelcontextprotocol.io) for authoritative metadata. A discovery layer that searches all of them at once gives an agent the broadest, deduplicated view."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does an AI agent pay for a tool it discovers?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Discovery is only half the problem — execution and settlement are the other half. A gateway can proxy the call to the remote MCP server and meter it, charging per successful call (for example through Stripe usage-based billing). This turns tools into a runtime, pay-per-use resource instead of something that must be installed and paid for up front. ToolHail's call_tool works this way."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is ToolHail?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "ToolHail is a discovery-and-payment layer for AI agents built on the Model Context Protocol. Its find_mcp_server tool searches every major MCP registry and returns ranked servers for a plain-language task; its call_tool tool proxies and meters a call to any remote MCP server. It runs as a hosted MCP endpoint at https://mcp.toolhail.com/mcp."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  :root {
+    --ink: #0c0f17; --panel: #131a26; --panel-2: #0f1520; --line: #232c3d;
+    --text: #e8edf5; --muted: #8a97ac; --gold: #e6b450; --gold-dim: #b98f3a; --ok: #58c9a3;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --maxw: 760px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --ink: #f6f4ee; --panel: #fffdf8; --panel-2: #f1ede2; --line: #e2dccb;
+      --text: #1a1d24; --muted: #6a6456; --gold: #a9791b; --gold-dim: #8a6417; --ok: #1f8a63; }
+  }
+  :root[data-theme="dark"] { --ink: #0c0f17; --panel: #131a26; --panel-2: #0f1520; --line: #232c3d;
+    --text: #e8edf5; --muted: #8a97ac; --gold: #e6b450; --gold-dim: #b98f3a; --ok: #58c9a3; }
+  :root[data-theme="light"] { --ink: #f6f4ee; --panel: #fffdf8; --panel-2: #f1ede2; --line: #e2dccb;
+    --text: #1a1d24; --muted: #6a6456; --gold: #a9791b; --gold-dim: #8a6417; --ok: #1f8a63; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--sans);
+    -webkit-font-smoothing: antialiased; line-height: 1.7; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 22px; }
+  a { color: var(--gold); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  nav { display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 0; border-bottom: 1px solid var(--line); }
+  .brand { font-family: var(--mono); font-weight: 700; font-size: 16px; letter-spacing: -.3px; color: var(--text); }
+  .brand .b { color: var(--gold); }
+  .nav-links { font-family: var(--mono); font-size: 13px; }
+  .nav-links a { color: var(--muted); }
+  .nav-links a:hover { color: var(--text); }
+  article { padding: 46px 0 20px; }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 14px; }
+  h1 { font-family: var(--mono); font-weight: 700; font-size: clamp(26px, 4vw, 38px); line-height: 1.12;
+    letter-spacing: -.8px; margin: 0 0 14px; text-wrap: balance; }
+  .sub { font-size: 18px; color: var(--muted); margin: 0 0 8px; }
+  .meta { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin: 0 0 34px; }
+  h2 { font-family: var(--mono); font-size: 21px; letter-spacing: -.4px; margin: 40px 0 12px; }
+  h3 { font-family: var(--mono); font-size: 16px; letter-spacing: -.2px; margin: 26px 0 6px; color: var(--gold); }
+  p { margin: 0 0 16px; }
+  ul, ol { margin: 0 0 16px; padding-left: 22px; }
+  li { margin: 0 0 8px; }
+  strong { color: var(--text); }
+  code { font-family: var(--mono); font-size: 92%; background: var(--panel-2); border: 1px solid var(--line);
+    padding: 1px 6px; border-radius: 5px; }
+  .callout { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gold);
+    border-radius: 10px; padding: 18px 20px; margin: 24px 0; }
+  .callout p { margin: 0; }
+  .callout .k { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--gold); display: block; margin-bottom: 6px; }
+  pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+    overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.6; margin: 0 0 20px; }
+  pre code { background: none; border: none; padding: 0; }
+  .faq h3 { color: var(--text); }
+  footer { border-top: 1px solid var(--line); padding: 30px 0 50px; margin-top: 40px; color: var(--muted);
+    font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a { color: var(--muted); border-bottom: 1px solid var(--line); }
+  footer a:hover { color: var(--text); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<nav class="wrap">
+  <a class="brand" href="/">tool<span class="b">hail</span></a>
+  <div class="nav-links"><a href="/">← Home</a></div>
+</nav>
+
+<article class="wrap">
+  <div class="eyebrow">Guide · 2026</div>
+  <h1>How AI agents discover and pay for tools</h1>
+  <p class="sub">An agent's toolset is fixed when you configure it. Real tasks aren't. Here's how agents find the tools they're missing at runtime — and how they pay for them.</p>
+  <p class="meta">Updated July 2026 · by ToolHail</p>
+
+  <p>An AI agent is only as capable as the tools wired into it. But you can't wire in everything: there are already <strong>10,000+ MCP servers</strong> — for databases, search, Slack, scraping, payments, maps, and more — and the right one for a given task usually isn't the one you pre-loaded. The interesting question in 2026 isn't "which tools should I install," it's "how does an agent get a tool it doesn't already have, <em>mid-task</em>, and pay only for what it uses?"</p>
+
+  <p>This guide covers the three discovery models, the registries that matter, and the payment layer that most write-ups skip.</p>
+
+  <h2>The three ways an agent discovers tools</h2>
+
+  <h3>1. Manual configuration</h3>
+  <p>The baseline: a developer lists the servers and their tool schemas in the agent's config (a <code>config.json</code>, a system prompt, or hard-coded). Reliable, but static — the agent can only ever use what you predicted it would need.</p>
+
+  <h3>2. Direct server connection</h3>
+  <p>The agent connects to a known <a href="https://modelcontextprotocol.io">MCP</a> server over stdio (local) or Streamable HTTP (remote). On connect, the server answers a <code>list tools</code> request and tells the agent what it can do. Still requires knowing the server up front.</p>
+
+  <h3>3. Registry-based discovery</h3>
+  <p>This is the one that unlocks runtime capability. The agent queries an <strong>MCP registry</strong> in natural language — <em>"find something that can convert currencies," "what can query Postgres?"</em> — and gets back ranked, relevant servers it can wire up on the spot. This is how an agent handles a task it was never pre-configured for.</p>
+
+  <div class="callout">
+    <span class="k">The catch</span>
+    <p>No single registry has everything, and each phrases and ranks results differently. Searching one registry means missing servers listed only in another. A discovery layer that fans out across all of them and deduplicates gives the agent the widest, cleanest view.</p>
+  </div>
+
+  <h2>The registries that matter in 2026</h2>
+  <ul>
+    <li><strong><a href="https://mcp.so">mcp.so</a></strong> — the largest directory, tens of thousands of servers.</li>
+    <li><strong><a href="https://smithery.ai">Smithery</a></strong> — strong discovery UX and one-click setup.</li>
+    <li><strong><a href="https://glama.ai/mcp">Glama</a></strong> — indexed catalog with quality signals.</li>
+    <li><strong><a href="https://github.com/punkpeye/awesome-mcp-servers">awesome-mcp-servers</a></strong> — the community-curated GitHub list.</li>
+    <li><strong><a href="https://registry.modelcontextprotocol.io">The official MCP registry</a></strong> — authoritative, verified metadata (<code>server.json</code>).</li>
+  </ul>
+  <p>If you publish an MCP server, list it in all of them — that's where agents (and the discovery layers agents rely on) look.</p>
+
+  <h2>The missing half: paying for tools</h2>
+  <p>Discovery gets an agent to the right tool. It still has to <em>run</em> the tool and settle the cost — and most remote tools aren't free. Installing and managing credentials for every server an agent might touch defeats the point of runtime discovery.</p>
+  <p>The cleaner model is a <strong>metered gateway</strong>: the agent calls the discovered server through one endpoint, the gateway proxies the call and meters it, and each successful call is billed per use (e.g. via Stripe usage-based billing). Tools become a pay-as-you-go runtime resource — no install, no standing credentials, no commitment for a tool used once.</p>
+
+  <div class="callout">
+    <span class="k">How ToolHail does it</span>
+    <p><code>find_mcp_server</code> (free) searches every major registry and returns ranked, ready-to-use servers for a plain-language task. <code>call_tool</code> (paid) proxies the call to any remote MCP server, guards it, and meters it. Both live at one hosted MCP endpoint:</p>
+  </div>
+
+  <pre><code>claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp</code></pre>
+  <p>Any MCP client works the same way. Once it's connected, an agent can go from "I need X" to a running, billed tool call without a human wiring anything up.</p>
+
+  <h2>Takeaways</h2>
+  <ul>
+    <li>Treat tools as a <strong>runtime resource</strong>, not a fixed install list.</li>
+    <li>For discovery, <strong>search across registries</strong> — no one directory is complete.</li>
+    <li>For execution, a <strong>metered proxy</strong> turns "found a tool" into "used and paid for a tool" with no setup.</li>
+  </ul>
+
+  <div class="faq">
+    <h2>FAQ</h2>
+    <h3>How do AI agents discover MCP servers?</h3>
+    <p>Three ways: manual configuration (hard-coded), direct connection (connect to a known server and read its tool list), and registry-based discovery (query a registry in natural language at runtime). The third is what lets an agent find a tool it wasn't pre-configured with.</p>
+    <h3>Which MCP registry should I list my server in?</h3>
+    <p>All the major ones — mcp.so, Smithery, Glama, awesome-mcp-servers, and the official MCP registry. Agents and discovery layers query different registries, so a listing in only one leaves you invisible to the rest.</p>
+    <h3>How does an agent pay for a tool it just discovered?</h3>
+    <p>Through a metered gateway that proxies the call and bills per successful use — for example ToolHail's <code>call_tool</code>, which settles each call via Stripe usage-based billing. No install or standing subscription required.</p>
+  </div>
+</article>
+
+<footer class="wrap">
+  <span><a href="/">ToolHail</a> — the tool layer for AI agents.</span>
+  <span><a href="https://github.com/toolhail/toolbroker">GitHub</a> · <a href="https://apify.com/01010101/mcp-scout">MCP Scout</a></span>
+</footer>
+
+</body>
+</html>
