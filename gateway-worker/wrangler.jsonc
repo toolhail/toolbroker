@@ -9,6 +9,8 @@
   "vars": {
     "TOOLHAIL_FEE_USD": "0.02"
     // "TOOLHAIL_ALLOWED_HOSTS": "example.com,foo.com"  // optional egress allowlist (subdomains included); unset = any public https host
+    // "TOOLHAIL_ALLOWED_TOOLS": "get_weather,search"   // execution allowlist: if set (no "*"), ONLY these tool names may fire
+    // "TOOLHAIL_BLOCKED_TOOLS": "delete_account"       // execution denylist: these tool names are always refused
   },
   "durable_objects": {
     "bindings": [{ "name": "MCP_OBJECT", "class_name": "ToolHailMCP" }]
