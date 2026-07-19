@@ -1,4 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ToolHail — the tool layer for AI agents</title>
+<meta name="description" content="ToolHail is the discovery-and-payment layer for AI agents: find the right MCP server for any task and call it, paying per use — no install. Built on the Model Context Protocol.">
+<meta name="keywords" content="MCP server discovery, AI agent tools, find MCP server, Model Context Protocol, remote MCP, MCP gateway, agent payments, pay per call, tool discovery, agentic commerce">
+<link rel="canonical" href="https://toolhail.com/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0c0f17">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ToolHail">
+<meta property="og:title" content="ToolHail — the tool layer for AI agents">
+<meta property="og:description" content="Your agent can find the tool it's missing — and pay for it. ToolHail is the discovery-and-payment layer for AI agents, built on the Model Context Protocol.">
+<meta property="og:url" content="https://toolhail.com/">
+<meta property="og:image" content="https://toolhail.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ToolHail — the tool layer for AI agents">
+<meta name="twitter:description" content="Your agent can find the tool it's missing — and pay for it. Discovery + payment infrastructure for the agentic web.">
+<meta name="twitter:image" content="https://toolhail.com/og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://toolhail.com/#org",
+      "name": "ToolHail",
+      "url": "https://toolhail.com/",
+      "logo": "https://toolhail.com/og.png",
+      "description": "Discovery-and-payment infrastructure for AI agents, built on the Model Context Protocol.",
+      "sameAs": ["https://github.com/toolhail/toolbroker"]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://toolhail.com/#site",
+      "url": "https://toolhail.com/",
+      "name": "ToolHail",
+      "publisher": { "@id": "https://toolhail.com/#org" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "ToolHail",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (hosted MCP server, Streamable HTTP)",
+      "url": "https://toolhail.com/",
+      "downloadUrl": "https://mcp.toolhail.com/mcp",
+      "description": "ToolHail lets an AI agent find the right MCP server for any task and call it, paying per use, without installing anything. find_mcp_server searches every major MCP registry (mcp.so, PulseMCP, Smithery, Glama); call_tool proxies and meters a call to any remote MCP server via Stripe.",
+      "featureList": [
+        "find_mcp_server — free plain-language MCP server discovery across every major registry",
+        "call_tool — paid, metered proxy to any remote MCP server (Stripe billing)"
+      ],
+      "provider": { "@id": "https://toolhail.com/#org" },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+        "description": "Free tool discovery via find_mcp_server; pay-per-call execution via call_tool."
+      }
+    }
+  ]
+}
+</script>
 <style>
   :root {
     --ink: #0c0f17; --panel: #131a26; --panel-2: #0f1520; --line: #232c3d;
@@ -105,18 +169,23 @@
 
   footer { border-top: 1px solid var(--line); padding: 30px 0 50px; color: var(--muted);
     font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+  footer a:hover { color: var(--text); border-color: var(--gold-dim); }
 
   @media (max-width: 820px) {
     .hero { grid-template-columns: 1fr; padding-top: 44px; }
     .tiers, .steps { grid-template-columns: 1fr; }
   }
 </style>
+</head>
+<body>
 
 <nav class="wrap">
   <div class="brand">tool<span class="b">hail</span></div>
   <div class="nav-links">
     <a href="#how">How it works</a>
     <a href="#tiers">Pricing model</a>
+    <a href="/guide">Guide</a>
     <a href="https://apify.com/01010101/mcp-scout" class="btn">Try MCP Scout →</a>
   </div>
 </nav>
@@ -188,5 +257,9 @@
 
 <footer class="wrap">
   <span>ToolHail — discovery &amp; payment infrastructure for the agentic web.</span>
+  <span><a href="/guide">Guide</a> · <a href="https://github.com/toolhail/toolbroker">GitHub</a> · <a href="https://mcp.toolhail.com/mcp">MCP endpoint</a></span>
   <span>Built on the Model Context Protocol.</span>
 </footer>
+
+</body>
+</html>
