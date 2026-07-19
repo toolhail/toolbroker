@@ -35,3 +35,6 @@ apify_storage/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# stray pasted images at repo root
+/image-*.png
