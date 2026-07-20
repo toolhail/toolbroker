@@ -12,6 +12,11 @@
 //                                 passes allowWrite:true or the tool is explicitly
 //                                 allowlisted — a blindly-discovered write can never
 //                                 fire on its own
+//                               • argument-value limits (TOOLHAIL_ARG_LIMITS): a ceiling
+//                                 on the ARGUMENT, not just a yes/no on the tool — cap
+//                                 specific arg values per tool (e.g. daily_budget<=500),
+//                                 so allowlisting a broad tool doesn't greenlight a 10x
+//                                 budget change. Fail-closed
 //                               • maxSpendUsd cap: refuse before executing if the fee
 //                                 would exceed the caller's ceiling
 //                               • per-call execution/billing receipt including the
@@ -132,8 +137,95 @@ function gateExecution({ toolName, allowWrite, allowedTools, blockedTools }) {
   return { allow: true, gate: "allowed", reason: null };
 }
 
+// ---------------------------------------------------------------------------
+// Argument-value limits — a ceiling on the ARGUMENT, not a yes/no on the tool.
+// ---------------------------------------------------------------------------
+// Tool-level allow/deny is too coarse for money: one `update_campaign` can pause
+// an ad group OR raise a daily budget 10x — same tool, same call shape.
+// TOOLHAIL_ARG_LIMITS bounds specific argument VALUES per tool, checked before the
+// call fires: { "<tool>": { "<argPath>": { "max"?, "min"?, "enum"? } } }.
+
+// Resolve a possibly-nested value from an args object by dot-path ("budget.amount").
+// Returns undefined if any segment along the path is missing.
+function getByPath(obj, path) {
+  let cur = obj;
+  for (const seg of String(path).split(".")) {
+    if (cur == null || typeof cur !== "object") return undefined;
+    cur = cur[seg];
+  }
+  return cur;
+}
+
+const argMisconfig = (reason) => ({ ok: false, gate: "denied: arg-limit policy misconfigured", reason });
+const argViolation = (reason) => ({ ok: false, gate: "denied: arg limit", reason });
+
+// Check argument values against operator-declared per-tool limits. Fails CLOSED on
+// a misconfigured policy or a numeric bound applied to a non-numeric value — a
+// broken money-guard must never silently pass. An ABSENT arg is skipped: a call
+// that omits daily_budget can't breach a daily_budget ceiling, which is exactly
+// why "pause" passes while a $2k budget change is refused.
+function checkArgLimits({ toolName, args, argLimitsRaw }) {
+  const raw = String(argLimitsRaw || "").trim();
+  if (!raw) return { ok: true };
+
+  let policy;
+  try {
+    policy = JSON.parse(raw);
+  } catch {
+    return argMisconfig("TOOLHAIL_ARG_LIMITS is not valid JSON");
+  }
+  if (policy == null || typeof policy !== "object" || Array.isArray(policy)) {
+    return argMisconfig("TOOLHAIL_ARG_LIMITS is not a JSON object");
+  }
+
+  // Case-insensitive tool lookup.
+  const wantKey = String(toolName || "").toLowerCase();
+  let limits;
+  for (const [k, v] of Object.entries(policy)) {
+    if (k.toLowerCase() === wantKey) { limits = v; break; }
+  }
+  if (limits === undefined) return { ok: true }; // no limits for this tool
+  if (limits == null || typeof limits !== "object" || Array.isArray(limits)) {
+    return argMisconfig(`arg-limit policy for "${toolName}" is not an object`);
+  }
+
+  const argsObj = args && typeof args === "object" ? args : {};
+  for (const [argPath, constraint] of Object.entries(limits)) {
+    if (constraint == null || typeof constraint !== "object" || Array.isArray(constraint)) {
+      return argMisconfig(`arg-limit for "${toolName}.${argPath}" is not an object`);
+    }
+    const value = getByPath(argsObj, argPath);
+    if (value === undefined) continue; // omitted arg: nothing to bound
+
+    if ("max" in constraint || "min" in constraint) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) {
+        return argViolation(`${argPath}=${JSON.stringify(value)} is not numeric but a numeric limit is set — refusing (fail-closed)`);
+      }
+      if ("max" in constraint) {
+        const max = Number(constraint.max);
+        if (!Number.isFinite(max)) return argMisconfig(`max for "${toolName}.${argPath}" is not a number`);
+        if (n > max) return argViolation(`${argPath}=${n} exceeds max ${max}`);
+      }
+      if ("min" in constraint) {
+        const min = Number(constraint.min);
+        if (!Number.isFinite(min)) return argMisconfig(`min for "${toolName}.${argPath}" is not a number`);
+        if (n < min) return argViolation(`${argPath}=${n} is below min ${min}`);
+      }
+    }
+    if ("enum" in constraint) {
+      const allowed = Array.isArray(constraint.enum) ? constraint.enum : null;
+      if (!allowed) return argMisconfig(`enum for "${toolName}.${argPath}" is not an array`);
+      if (!allowed.some((a) => a === value)) {
+        return argViolation(`${argPath}=${JSON.stringify(value)} is not one of ${JSON.stringify(allowed)}`);
+      }
+    }
+  }
+  return { ok: true };
+}
+
 export class ToolHailMCP extends McpAgent {
-  server = new McpServer({ name: "toolhail", version: "0.4.0" });
+  server = new McpServer({ name: "toolhail", version: "0.5.0" });
 
   async init() {
     this.server.tool(
@@ -157,7 +249,7 @@ export class ToolHailMCP extends McpAgent {
 
     this.server.tool(
       "call_tool",
-      'Proxy one tool call to a discovered remote MCP server (paid). Every call passes an execution gate before anything runs: tools on TOOLHAIL_BLOCKED_TOOLS are always refused; when TOOLHAIL_ALLOWED_TOOLS is set (non-empty, no "*") only listed tools may fire; and tool names that look like writes/mutations are refused unless allowWrite:true is passed or the tool is explicitly allowlisted. A refusal executes nothing and bills nothing, and every receipt records the gate decision.',
+      'Proxy one tool call to a discovered remote MCP server (paid). Every call passes pre-execution guards before anything runs: tools on TOOLHAIL_BLOCKED_TOOLS are always refused; when TOOLHAIL_ALLOWED_TOOLS is set (non-empty, no "*") only listed tools may fire; write/mutating-looking tool names are refused unless allowWrite:true is passed or the tool is allowlisted; and TOOLHAIL_ARG_LIMITS can cap specific argument values per tool (e.g. daily_budget<=500) so an allowlisted broad tool still cannot push a value past its ceiling. Any refusal executes nothing and bills nothing, and every receipt records the gate decision.',
       {
         url: z.string().describe('Remote MCP server URL (the "remotes[].url" from a find_mcp_server result).'),
         toolName: z.string().describe("Name of the tool to call on that server."),
@@ -182,46 +274,38 @@ export class ToolHailMCP extends McpAgent {
         let host = "unknown";
         try { host = new URL(url).host; } catch { /* keep unknown */ }
 
-        // Risk-tiered spend control without a human in every call: if the caller sets
-        // maxSpendUsd and the fee exceeds it, refuse BEFORE executing — nothing runs,
-        // nothing is billed.
-        if (typeof maxSpendUsd === "number" && feeUsd > maxSpendUsd) {
-          const receipt = {
-            callId, ts, server: host, tool: toolName, outcome: "refused",
-            reason: `fee $${feeUsd.toFixed(2)} exceeds maxSpendUsd $${maxSpendUsd.toFixed(2)}`,
-            priceUsd: 0, billed: false,
-          };
+        // Build a refused-receipt response + log it. One shape for every pre-execution
+        // refusal (spend cap, execution gate, arg limits): nothing ran, nothing billed.
+        const refuse = (gate, reason) => {
+          const receipt = { callId, ts, server: host, tool: toolName, outcome: "refused", gate, reason, priceUsd: 0, billed: false };
           console.log(JSON.stringify({ type: "toolhail.receipt", ...receipt }));
           return {
             isError: true,
             content: [
-              { type: "text", text: `Refused ${toolName} @ ${host}: ${receipt.reason}. Nothing executed or billed.` },
+              { type: "text", text: `Refused ${toolName} @ ${host}: ${reason}. Nothing executed or billed.` },
               { type: "text", text: JSON.stringify({ receipt }) },
             ],
           };
+        };
+
+        // Risk-tiered spend control without a human in every call: if the caller sets
+        // maxSpendUsd and the fee exceeds it, refuse BEFORE executing.
+        if (typeof maxSpendUsd === "number" && feeUsd > maxSpendUsd) {
+          return refuse("denied: spend cap", `fee $${feeUsd.toFixed(2)} exceeds maxSpendUsd $${maxSpendUsd.toFixed(2)}`);
         }
 
         // Execution gate: decide WHETHER this tool may fire before anything runs.
         // Blocklist beats everything; an active allowlist is exclusive; a
         // write-looking tool is default-denied without allowWrite:true or an
-        // explicit allowlist entry. A refusal executes nothing and bills nothing.
+        // explicit allowlist entry.
         const gate = gateExecution({ toolName, allowWrite, allowedTools, blockedTools });
-        if (!gate.allow) {
-          const receipt = {
-            callId, ts, server: host, tool: toolName, outcome: "refused",
-            gate: gate.gate,
-            reason: gate.reason,
-            priceUsd: 0, billed: false,
-          };
-          console.log(JSON.stringify({ type: "toolhail.receipt", ...receipt }));
-          return {
-            isError: true,
-            content: [
-              { type: "text", text: `Refused ${toolName} @ ${host}: ${gate.reason}. Nothing executed or billed.` },
-              { type: "text", text: JSON.stringify({ receipt }) },
-            ],
-          };
-        }
+        if (!gate.allow) return refuse(gate.gate, gate.reason);
+
+        // Argument-value limits: a ceiling on the ARGUMENT (e.g. daily_budget<=500),
+        // so allowlisting a broad tool like update_campaign doesn't also greenlight a
+        // 10x budget change. Checked before the call fires; fail-closed.
+        const argCheck = checkArgLimits({ toolName, args, argLimitsRaw: this.env?.TOOLHAIL_ARG_LIMITS });
+        if (!argCheck.ok) return refuse(argCheck.gate, argCheck.reason);
 
         const proxied = await callRemote({ url, toolName, args: args || {}, allowedHosts });
         host = proxied.host || host;

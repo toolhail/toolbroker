@@ -7,10 +7,15 @@
   "workers_dev": true,
   // Public config (safe to commit). Secrets (STRIPE_API_KEY) go via `wrangler secret put`.
   "vars": {
-    "TOOLHAIL_FEE_USD": "0.02"
+    "TOOLHAIL_FEE_USD": "0.02",
     // "TOOLHAIL_ALLOWED_HOSTS": "example.com,foo.com"  // optional egress allowlist (subdomains included); unset = any public https host
     // "TOOLHAIL_ALLOWED_TOOLS": "get_weather,search"   // execution allowlist: if set (no "*"), ONLY these tool names may fire
     // "TOOLHAIL_BLOCKED_TOOLS": "delete_account"       // execution denylist: these tool names are always refused
+    // TOOLHAIL_ARG_LIMITS caps arg VALUES per tool, JSON. Real example:
+    //   {"update_campaign":{"daily_budget":{"max":500}}}
+    // The reserved __arglimit_selftest entry below constrains no real tool; it only
+    // lets verify-remote.js prove the money-guard is live end-to-end.
+    "TOOLHAIL_ARG_LIMITS": "{\"__arglimit_selftest\":{\"amount\":{\"max\":100}}}"
   },
   "durable_objects": {
     "bindings": [{ "name": "MCP_OBJECT", "class_name": "ToolHailMCP" }]
