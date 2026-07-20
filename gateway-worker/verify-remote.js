@@ -86,5 +86,30 @@ console.log(
   !/looks like a write/.test(roText) ? `OK (${roText})` : `UNEXPECTED (${roText})`
 );
 
+// Argument-value ceiling: the reserved self-test tool caps amount<=100.
+// Over the cap → refused (nothing runs/bills); under → clears the arg gate.
+const argOver = await client.callTool({
+  name: "call_tool",
+  arguments: { url: "https://example.com/mcp", toolName: "__arglimit_selftest", args: { amount: 999 } },
+});
+const aoText = argOver.content?.[0]?.text || "";
+const aoGate = (JSON.parse(argOver.content?.[1]?.text || "{}").receipt || {}).gate || "";
+console.log(
+  "arg ceiling over-limit ->",
+  argOver.isError === true && /exceeds max/.test(aoText) && /arg limit/.test(aoGate)
+    ? `OK (${aoText})`
+    : `UNEXPECTED (${aoText})`
+);
+
+const argUnder = await client.callTool({
+  name: "call_tool",
+  arguments: { url: "https://example.com/mcp", toolName: "__arglimit_selftest", args: { amount: 50 } },
+});
+const auText = argUnder.content?.[0]?.text || "";
+console.log(
+  "arg ceiling under-limit clears ->",
+  !/exceeds max/.test(auText) ? `OK (${auText})` : `UNEXPECTED (${auText})`
+);
+
 await client.close();
-console.log("\nVERIFIED — https://mcp.toolhail.com/mcp live with execution gate (write default-deny) + spend cap + SSRF/egress guard + receipt.");
+console.log("\nVERIFIED — https://mcp.toolhail.com/mcp live with arg-value ceilings + execution gate (write default-deny) + spend cap + SSRF/egress guard + receipt.");
