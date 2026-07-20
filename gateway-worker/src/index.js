@@ -225,7 +225,7 @@ function checkArgLimits({ toolName, args, argLimitsRaw }) {
 }
 
 export class ToolHailMCP extends McpAgent {
-  server = new McpServer({ name: "toolhail", version: "0.5.0" });
+  server = new McpServer({ name: "toolhail", version: "0.5.1" });
 
   async init() {
     this.server.tool(
@@ -276,13 +276,16 @@ export class ToolHailMCP extends McpAgent {
 
         // Build a refused-receipt response + log it. One shape for every pre-execution
         // refusal (spend cap, execution gate, arg limits): nothing ran, nothing billed.
+        // Refusals are LOUD and machine-flagged (policy:true, isError:true) so an agent
+        // harness can tell a deliberate policy block from a transient error and stop
+        // retrying variations, instead of quietly walking around a silent "no".
         const refuse = (gate, reason) => {
-          const receipt = { callId, ts, server: host, tool: toolName, outcome: "refused", gate, reason, priceUsd: 0, billed: false };
+          const receipt = { callId, ts, server: host, tool: toolName, outcome: "refused", policy: true, gate, reason, priceUsd: 0, billed: false };
           console.log(JSON.stringify({ type: "toolhail.receipt", ...receipt }));
           return {
             isError: true,
             content: [
-              { type: "text", text: `Refused ${toolName} @ ${host}: ${reason}. Nothing executed or billed.` },
+              { type: "text", text: `ToolHail POLICY REFUSAL — ${toolName} @ ${host}: ${reason}. Nothing executed or billed. This is a deliberate policy block, not a transient error; retrying the same call will be refused again.` },
               { type: "text", text: JSON.stringify({ receipt }) },
             ],
           };

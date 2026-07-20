@@ -35,6 +35,9 @@ console.log(
     : `UNEXPECTED (${capText})`
 );
 
+// Refusals are loud + machine-flagged so agents can't silently retry variations.
+console.log("refusal flagged policy:true ->", capReceipt.policy === true ? "OK" : "MISSING");
+
 // SSRF guard still blocks cloud-metadata / private destinations.
 const ssrf = await client.callTool({
   name: "call_tool",
