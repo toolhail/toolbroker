@@ -224,6 +224,40 @@ function checkArgLimits({ toolName, args, argLimitsRaw }) {
   return { ok: true };
 }
 
+// Funnel instrumentation. The revenue question is not "how many requests hit
+// the worker" — it is how many agents DISCOVER, how many of those go on to
+// EXECUTE, and how many of those actually BILL. Those three numbers decide
+// whether this is a distribution problem or a monetization problem, and until
+// now none of them were recorded. One datapoint per tool invocation into
+// Workers Analytics Engine (SQL-queryable), mirrored to the log stream.
+// Telemetry is never load-bearing: a failure here must not fail a call.
+function track(env, { tool, outcome, detail, host, feeUsd, billed }) {
+  try {
+    env?.TOOLHAIL_METRICS?.writeDataPoint({
+      blobs: [tool, outcome, detail || "", host || ""],
+      doubles: [Number(feeUsd) || 0, billed ? 1 : 0],
+      indexes: [tool],
+    });
+  } catch (e) {
+    /* ignore */
+  }
+  try {
+    console.log(
+      JSON.stringify({
+        type: "toolhail.funnel",
+        tool,
+        outcome,
+        detail: detail || "",
+        host: host || "",
+        feeUsd: Number(feeUsd) || 0,
+        billed: !!billed,
+      })
+    );
+  } catch (e) {
+    /* ignore */
+  }
+}
+
 export class ToolHailMCP extends McpAgent {
   server = new McpServer({ name: "toolhail", version: "0.5.1" });
 
@@ -243,6 +277,14 @@ export class ToolHailMCP extends McpAgent {
         const summary = out.results.length
           ? `Top ${out.results.length} of ${out.totalCandidates} MCP servers for "${query}":\n\n${lines.join("\n\n")}`
           : `No matching MCP servers found for "${query}".`;
+        // Top of the funnel. "empty" is its own outcome: a discovery that
+        // returned nothing can never convert to a paid call, so it must not be
+        // counted as a healthy discovery.
+        track(this.env, {
+          tool: "find_mcp_server",
+          outcome: out.results.length ? "results" : "empty",
+          detail: String(out.results.length),
+        });
         return { content: [{ type: "text", text: summary }, { type: "text", text: JSON.stringify(out) }] };
       }
     );
@@ -282,6 +324,7 @@ export class ToolHailMCP extends McpAgent {
         const refuse = (gate, reason) => {
           const receipt = { callId, ts, server: host, tool: toolName, outcome: "refused", policy: true, gate, reason, priceUsd: 0, billed: false };
           console.log(JSON.stringify({ type: "toolhail.receipt", ...receipt }));
+          track(this.env, { tool: "call_tool", outcome: "refused", detail: gate, host, feeUsd: 0, billed: false });
           return {
             isError: true,
             content: [
@@ -331,6 +374,17 @@ export class ToolHailMCP extends McpAgent {
           ...(proxied.ok ? {} : { error: proxied.note }),
         };
         console.log(JSON.stringify({ type: "toolhail.receipt", ...receipt }));
+        // The bottom of the funnel, and the number that matters: a call can
+        // succeed and still bill nothing (that is exactly today's situation),
+        // so outcome and billed are tracked separately rather than conflated.
+        track(this.env, {
+          tool: "call_tool",
+          outcome: proxied.ok ? "ok" : "failed",
+          detail: settle.reported ? "billed" : `unbilled: ${settle.note || "unknown"}`,
+          host,
+          feeUsd: proxied.ok ? feeUsd : 0,
+          billed: !!settle.reported,
+        });
 
         const header = proxied.ok
           ? `Proxied ${toolName} @ ${host} — ${settle.reported ? `billed $${feeUsd.toFixed(2)} (meter ${settle.identifier})` : `not billed (${settle.note})`}`
