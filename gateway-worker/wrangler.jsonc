@@ -17,6 +17,13 @@
     // lets verify-remote.js prove the money-guard is live end-to-end.
     "TOOLHAIL_ARG_LIMITS": "{\"__arglimit_selftest\":{\"amount\":{\"max\":100}}}"
   },
+  // Funnel metrics go to the structured log stream (type: "toolhail.funnel").
+  // To upgrade to SQL-queryable Analytics Engine: enable it once at
+  // dash.cloudflare.com -> Workers -> Analytics Engine, then uncomment —
+  // track() already writes to the binding defensively, so it just starts working.
+  // "analytics_engine_datasets": [
+  //   { "binding": "TOOLHAIL_METRICS", "dataset": "toolhail_funnel" }
+  // ],
   "durable_objects": {
     "bindings": [{ "name": "MCP_OBJECT", "class_name": "ToolHailMCP" }]
   },
