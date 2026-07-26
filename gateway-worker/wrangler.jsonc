@@ -24,6 +24,10 @@
   // "analytics_engine_datasets": [
   //   { "binding": "TOOLHAIL_METRICS", "dataset": "toolhail_funnel" }
   // ],
+  // API keys for paid tools, stored as SHA-256 hashes (see src/auth.js)
+  "kv_namespaces": [
+    { "binding": "TOOLHAIL_KEYS", "id": "d77b532d472740a68a449d98a94e3756" }
+  ],
   "durable_objects": {
     "bindings": [{ "name": "MCP_OBJECT", "class_name": "ToolHailMCP" }]
   },
