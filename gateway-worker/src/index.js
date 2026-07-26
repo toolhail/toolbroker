@@ -26,6 +26,7 @@
 //                             Settled as a Stripe meter event (no-ops if unconfigured).
 import { McpAgent } from "agents/mcp";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { authorize, refusalResponse } from "./auth.js";
 import { z } from "zod";
 import { findMcpServers } from "./search.js";
 import { callRemote } from "./proxy.js";
@@ -408,4 +409,43 @@ export class ToolHailMCP extends McpAgent {
   }
 }
 
-export default ToolHailMCP.serve("/mcp");
+// ── Paid-tool gate ────────────────────────────────────────────────────
+// Gating happens HERE, at the HTTP edge, rather than inside the tool handler:
+// the MCP agent runs in a Durable Object and the SDK does not surface request
+// headers to tool callbacks, so the header is only reliably readable out here.
+//
+// We inspect the JSON-RPC envelope so the gate is surgical — a `tools/call`
+// naming `call_tool` needs a key; initialize, tools/list and free
+// `find_mcp_server` calls pass straight through, keeping discovery open as the
+// acquisition funnel.
+const mcpHandler = ToolHailMCP.serve("/mcp");
+
+function namesPaidTool(msg) {
+  return msg && msg.method === "tools/call" && msg.params && msg.params.name === "call_tool";
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === "POST") {
+      let msg = null;
+      try {
+        // Clone first — reading the body consumes the stream the MCP handler needs.
+        msg = await request.clone().json();
+      } catch (e) {
+        msg = null; // not JSON; let the MCP layer produce the proper error
+      }
+      // JSON-RPC allows batches, so a paid call can be hiding in an array.
+      const batch = Array.isArray(msg) ? msg : [msg];
+      const paid = batch.find(namesPaidTool);
+      if (paid) {
+        const auth = await authorize(request, env);
+        if (!auth.ok) {
+          track(env, { tool: "call_tool", outcome: "refused", detail: `auth: ${auth.code}`, feeUsd: 0, billed: false });
+          return refusalResponse(paid.id, auth);
+        }
+        track(env, { tool: "call_tool", outcome: "authorized", detail: auth.plan, feeUsd: 0, billed: false });
+      }
+    }
+    return mcpHandler.fetch(request, env, ctx);
+  },
+};
