@@ -31,6 +31,7 @@
 //                               • downstream output treated as untrusted data
 //                             Settled as a Stripe meter event (no-ops if unconfigured).
 import { authorize } from "./auth.js";
+import { keysPage, issueKeyRequest, corsPreflight } from "./keys.js";
 import { findMcpServers } from "./search.js";
 import { callRemote } from "./proxy.js";
 import { reportPaidCall } from "./billing.js";
@@ -486,6 +487,16 @@ const JSON_HEADERS = { "content-type": "application/json" };
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+
+    // Self-serve API keys. call_tool refuses anonymous callers and points them
+    // here; without this the paid path is unreachable rather than merely unused.
+    if (url.pathname === "/keys" || url.pathname === "/keys/") {
+      if (request.method === "OPTIONS") return corsPreflight();
+      if (request.method === "GET") return keysPage();
+      if (request.method === "POST") return issueKeyRequest(request, env);
+      return new Response("Method not allowed", { status: 405, headers: { allow: "GET, POST" } });
+    }
 
     if (url.pathname !== "/mcp") {
       return new Response(
