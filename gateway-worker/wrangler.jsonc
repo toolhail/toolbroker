@@ -15,6 +15,16 @@
     //   {"update_campaign":{"daily_budget":{"max":500}}}
     // The reserved __arglimit_selftest entry below constrains no real tool; it only
     // lets verify-remote.js prove the money-guard is live end-to-end.
+    // --- x402 agent-native micropayments (OFF until both lines below are set) ---
+    // Lets an agent pay per call with no signup and no human: it signs a USDC
+    // transfer authorization, a facilitator verifies + settles it, the call runs.
+    // Both are required; with a payTo but no facilitator we would quote a price
+    // we cannot collect, so the challenge stays hidden until both exist.
+    //   "TOOLHAIL_X402_PAY_TO": "0xe4F1508B35168E76a84Ad3BAa4968Ef7c2D36890",
+    //   "TOOLHAIL_X402_FACILITATOR": "https://<facilitator-host>",
+    // Optional overrides: TOOLHAIL_X402_NETWORK (default "base"),
+    // TOOLHAIL_X402_ASSET (default USDC on Base), TOOLHAIL_X402_PRICE_USDC
+    // (defaults to TOOLHAIL_FEE_USD). Test on base-sepolia first.
     "TOOLHAIL_ARG_LIMITS": "{\"__arglimit_selftest\":{\"amount\":{\"max\":100}}}"
   },
   // Funnel metrics go to the structured log stream (type: "toolhail.funnel").

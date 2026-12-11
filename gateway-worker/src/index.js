@@ -32,6 +32,8 @@
 //                             Settled as a Stripe meter event (no-ops if unconfigured).
 import { authorize } from "./auth.js";
 import { keysPage, issueKeyRequest, corsPreflight } from "./keys.js";
+import { collectPayment, challenge, x402Config, x402Endpoint } from "./x402.js";
+import { bump } from "./stats.js";
 import { findMcpServers } from "./search.js";
 import { callRemote } from "./proxy.js";
 import { reportPaidCall } from "./billing.js";
@@ -426,7 +428,7 @@ async function runCallTool(env, a) {
 const rpcResult = (id, result) => ({ jsonrpc: "2.0", id: id ?? null, result });
 const rpcError = (id, code, message) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
-async function handleMessage(msg, request, env) {
+async function handleMessage(msg, request, env, ctx) {
   if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
     return rpcError(msg && msg.id, -32600, "Invalid Request");
   }
@@ -454,23 +456,47 @@ async function handleMessage(msg, request, env) {
         return rpcResult(id, await runFindMcpServer(env, args));
       }
       if (name === "call_tool") {
-        // Paid tool: resolve the caller from the request header. Discovery stays
-        // free and anonymous on purpose — it is the acquisition loop.
+        // Paid tool, two ways to pay: an API key (humans, from /keys) or an
+        // x402 payment (agents: no signup, no human in the loop). Discovery
+        // stays free and anonymous on purpose - it is the acquisition loop.
+        const resource = "https://mcp.toolhail.com/mcp#call_tool";
+        const description = "One proxied MCP tool call through ToolHail";
         const auth = await authorize(request, env);
+
         if (!auth.ok) {
-          track(env, { tool: "call_tool", outcome: "refused", detail: `auth: ${auth.code}`, feeUsd: 0, billed: false });
-          return rpcResult(
-            id,
-            textResult(
-              [
-                `ToolHail: ${auth.message}`,
-                JSON.stringify({ receipt: { outcome: "refused", gate: `auth: ${auth.code}`, policy: true, priceUsd: 0, billed: false } }),
-              ],
-              true
-            )
-          );
+          const pay = await collectPayment(request, env, { resource, description });
+          if (pay.paid) {
+            ctx?.waitUntil?.(bump(env, "paid_call"));
+            track(env, { tool: "call_tool", outcome: "authorized", detail: ("x402 " + (pay.txHash || "")).trim(), feeUsd: 0, billed: true });
+          } else if (pay.presented) {
+            // Something was offered and could not be honoured. Say exactly why.
+            track(env, { tool: "call_tool", outcome: "refused", detail: "x402: " + pay.reason, feeUsd: 0, billed: false });
+            return rpcResult(id, textResult([
+              "ToolHail: a payment was presented but not accepted - " + pay.reason + ". Nothing executed or billed.",
+              JSON.stringify({ receipt: { outcome: "refused", gate: "x402: rejected", policy: true, priceUsd: 0, billed: false } }),
+            ], true));
+          } else {
+            // Neither key nor payment. Hand back BOTH routes forward, and count
+            // it: this is the clearest demand signal the gateway produces.
+            // Our own daily health check also calls this anonymously. Counting
+            // it would manufacture one fake demand signal per day, so it opts
+            // out by header. Anyone can send it; the only effect is to under-
+            // count ourselves, which is the safe direction for this metric.
+            if (request.headers.get("x-toolhail-selfcheck") !== "1") {
+              ctx?.waitUntil?.(bump(env, "missing_key"));
+            }
+            track(env, { tool: "call_tool", outcome: "refused", detail: "auth: " + auth.code, feeUsd: 0, billed: false });
+            const parts = ["ToolHail: " + auth.message];
+            if (x402Config(env).enabled) {
+              parts.push("Or pay per call with x402 - send a signed payment in an X-PAYMENT header. Terms:");
+              parts.push(JSON.stringify(challenge(env, { resource, description, error: "Payment required for call_tool" })));
+            }
+            parts.push(JSON.stringify({ receipt: { outcome: "refused", gate: "auth: " + auth.code, policy: true, priceUsd: 0, billed: false } }));
+            return rpcResult(id, textResult(parts, true));
+          }
+        } else {
+          track(env, { tool: "call_tool", outcome: "authorized", detail: auth.plan, feeUsd: 0, billed: false });
         }
-        track(env, { tool: "call_tool", outcome: "authorized", detail: auth.plan, feeUsd: 0, billed: false });
         return rpcResult(id, await runCallTool(env, args));
       }
       return rpcError(id, -32602, `Unknown tool: ${String(name)}`);
@@ -491,6 +517,8 @@ export default {
 
     // Self-serve API keys. call_tool refuses anonymous callers and points them
     // here; without this the paid path is unreachable rather than merely unused.
+    if (url.pathname === "/x402") return x402Endpoint(request, env);
+
     if (url.pathname === "/keys" || url.pathname === "/keys/") {
       if (request.method === "OPTIONS") return corsPreflight();
       if (request.method === "GET") return keysPage();
@@ -525,14 +553,14 @@ export default {
       if (Array.isArray(payload)) {
         const replies = [];
         for (const m of payload) {
-          const r = await handleMessage(m, request, env);
+          const r = await handleMessage(m, request, env, ctx);
           if (r) replies.push(r);
         }
         if (!replies.length) return new Response(null, { status: 202 });
         return new Response(JSON.stringify(replies), { status: 200, headers: JSON_HEADERS });
       }
 
-      const reply = await handleMessage(payload, request, env);
+      const reply = await handleMessage(payload, request, env, ctx);
       // A notification gets no body — just an accept.
       if (!reply) return new Response(null, { status: 202 });
       return new Response(JSON.stringify(reply), { status: 200, headers: JSON_HEADERS });

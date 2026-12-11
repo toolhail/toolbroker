@@ -14,6 +14,7 @@
 //     in bulk. The counter shares the key namespace under an "rl:" prefix,
 //     which can never collide with a 64-char hex hash.
 import { KEY_PREFIX, hashKey } from "./auth.js";
+import { bump } from "./stats.js";
 
 const MAX_KEYS_PER_IP_PER_DAY = 3;
 const DAY = 86400;
@@ -87,6 +88,7 @@ export async function issueKeyRequest(request, env) {
 
   // The funnel's most valuable event: someone wanted the paid path enough to
   // ask for credentials. Never log the key itself.
+  try { await bump(env, "issue_key"); } catch { /* ignore */ }
   try {
     console.log(JSON.stringify({ type: "toolhail.funnel", tool: "issue_key", outcome: "issued", detail: record.keyId, host: email.split("@")[1] || "" }));
   } catch { /* ignore */ }
