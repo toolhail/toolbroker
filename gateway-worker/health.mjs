@@ -79,6 +79,25 @@ async function http(url, opts = {}, ms = 20000) {
   add("dashboard gate  app.toolhail.com", r.status === 401, `HTTP ${r.status} (401 expected)`);
 }
 
+// 6. x402: if payments are advertised, the facilitator must actually support
+//    the network we quote. Mismatched config fails silently otherwise.
+{
+  const r = await http("https://mcp.toolhail.com/x402?check=1", {}, 30000);
+  let ok = false, detail = "";
+  try {
+    const b = JSON.parse(r.body);
+    if (b.enabled === false) { ok = true; detail = "not configured (API keys only)"; }
+    else if (r.status === 402) {
+      const a = (b.accepts || [])[0] || {};
+      ok = b.facilitatorSupportsThis === true;
+      detail = ok
+        ? `quoting ${a.maxAmountRequired} on ${a.network}, facilitator can settle it`
+        : `MISMATCH: quoting ${a.network} but the facilitator cannot settle it`;
+    } else detail = `unexpected HTTP ${r.status}`;
+  } catch { detail = `HTTP ${r.status} ${r.body.slice(0, 60)}`; }
+  add("x402  payment config", ok, detail);
+}
+
 const bad = checks.filter((c) => !c.ok);
 console.log(`ToolHail health — ${new Date().toISOString()}`);
 for (const c of checks) console.log(`  ${c.ok ? "OK  " : "DOWN"}  ${c.name.padEnd(30)} ${c.detail}`);

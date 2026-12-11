@@ -517,7 +517,7 @@ export default {
 
     // Self-serve API keys. call_tool refuses anonymous callers and points them
     // here; without this the paid path is unreachable rather than merely unused.
-    if (url.pathname === "/x402") return x402Endpoint(request, env);
+    if (url.pathname === "/x402") return await x402Endpoint(request, env);
 
     if (url.pathname === "/keys" || url.pathname === "/keys/") {
       if (request.method === "OPTIONS") return corsPreflight();

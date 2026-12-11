@@ -15,16 +15,27 @@
     //   {"update_campaign":{"daily_budget":{"max":500}}}
     // The reserved __arglimit_selftest entry below constrains no real tool; it only
     // lets verify-remote.js prove the money-guard is live end-to-end.
-    // --- x402 agent-native micropayments (OFF until both lines below are set) ---
-    // Lets an agent pay per call with no signup and no human: it signs a USDC
-    // transfer authorization, a facilitator verifies + settles it, the call runs.
-    // Both are required; with a payTo but no facilitator we would quote a price
-    // we cannot collect, so the challenge stays hidden until both exist.
-    //   "TOOLHAIL_X402_PAY_TO": "0xe4F1508B35168E76a84Ad3BAa4968Ef7c2D36890",
-    //   "TOOLHAIL_X402_FACILITATOR": "https://<facilitator-host>",
-    // Optional overrides: TOOLHAIL_X402_NETWORK (default "base"),
-    // TOOLHAIL_X402_ASSET (default USDC on Base), TOOLHAIL_X402_PRICE_USDC
-    // (defaults to TOOLHAIL_FEE_USD). Test on base-sepolia first.
+    // --- x402 agent-native micropayments: LIVE ON BASE SEPOLIA (testnet) ---
+    // Agents pay per call with no signup and no human: the agent signs a USDC
+    // transfer authorization, the facilitator verifies + settles it, the call
+    // runs. This Worker never holds a key and never signs.
+    //
+    // Testnet first, on purpose: the public facilitator is free and needs no
+    // account, and testnet USDC is worthless, so the whole loop can be proven
+    // before any real money is involved. It supports eip155:84532 ONLY.
+    "TOOLHAIL_X402_PAY_TO": "0xe4F1508B35168E76a84Ad3BAa4968Ef7c2D36890",
+    "TOOLHAIL_X402_FACILITATOR": "https://www.x402.org/facilitator",
+    "TOOLHAIL_X402_NETWORK": "eip155:84532",
+    "TOOLHAIL_X402_ASSET": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "TOOLHAIL_X402_ASSET_NAME": "USDC",
+    "TOOLHAIL_X402_ASSET_VERSION": "2",
+    "TOOLHAIL_X402_PRICE_USDC": "0.02",
+    // GOING TO MAINNET (only once the funnel shows agents actually knocking):
+    // the free facilitator is testnet-only, so switch to a mainnet one —
+    // Coinbase CDP is the best documented (needs a CDP account + API keys;
+    // 1000 free settlements/month then $0.001 each). Then set:
+    //   NETWORK "eip155:8453", ASSET "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" (USDC on Base)
+    //   FACILITATOR <the CDP facilitator URL>
     "TOOLHAIL_ARG_LIMITS": "{\"__arglimit_selftest\":{\"amount\":{\"max\":100}}}"
   },
   // Funnel metrics go to the structured log stream (type: "toolhail.funnel").
