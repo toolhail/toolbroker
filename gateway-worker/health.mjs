@@ -56,7 +56,7 @@ async function http(url, opts = {}, ms = 20000) {
 {
   const r = await http("https://mcp.toolhail.com/mcp", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-toolhail-selfcheck": "1" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "call_tool", arguments: { url: "https://example.com/mcp", toolName: "get_weather" } } }),
   });
   let ok = false, detail = "";
