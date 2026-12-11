@@ -54,7 +54,7 @@ export async function authorize(request, env) {
       code: "missing_key",
       message:
         "call_tool needs a ToolHail API key. Discovery (find_mcp_server) is free and needs no key. " +
-        "Ask for a free key at https://toolhail.com and send it as an Authorization: Bearer header, e.g.\n" +
+        "Get a free key in a few seconds at https://mcp.toolhail.com/keys and send it as an Authorization: Bearer header, e.g.\n" +
         '  claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp --header "Authorization: Bearer th_live_..."',
     };
   }
