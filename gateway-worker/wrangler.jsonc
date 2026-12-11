@@ -28,11 +28,13 @@
   "kv_namespaces": [
     { "binding": "TOOLHAIL_KEYS", "id": "d77b532d472740a68a449d98a94e3756" }
   ],
-  "durable_objects": {
-    "bindings": [{ "name": "MCP_OBJECT", "class_name": "ToolHailMCP" }]
-  },
+  // Durable Objects were REMOVED in v0.6.0. The stateless MCP handler needs no
+  // session state, and the per-session DO was exhausting the daily free tier
+  // every day, which made the DO binding throw and 500ed the entire worker.
+  // The v2 migration deletes the class (no longer exported) and its stored state.
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["ToolHailMCP"] }
+    { "tag": "v1", "new_sqlite_classes": ["ToolHailMCP"] },
+    { "tag": "v2", "deleted_classes": ["ToolHailMCP"] }
   ],
   "observability": { "enabled": true }
 }

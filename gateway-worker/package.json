@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "health": "node health.mjs",
+    "test:stateless": "node test-stateless.mjs",
+    "issue-key": "node issue-key.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "agents": "^0.17.4",
     "stripe": "^22.3.2",
     "zod": "^4.4.3"
   }
