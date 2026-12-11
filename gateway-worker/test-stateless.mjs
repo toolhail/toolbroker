@@ -1,0 +1,112 @@
+import worker from "file:///C:/Users/oleo/Desktop/toolbroker/gateway-worker/src/index.js";
+
+const env = {
+  TOOLHAIL_FEE_USD: "0.02",
+  TOOLHAIL_ARG_LIMITS: '{"__arglimit_selftest":{"amount":{"max":100}}}',
+  // Mock KV: any hashed key resolves to a valid record.
+  TOOLHAIL_KEYS: { get: async () => ({ keyId: "k_test", label: "test", plan: "free" }) },
+};
+
+function post(body, headers = {}) {
+  return new Request("https://mcp.toolhail.com/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+}
+const KEY = { authorization: "Bearer th_live_testkey" };
+
+let pass = 0, fail = 0;
+function check(name, cond, detail = "") {
+  if (cond) { pass++; console.log(`  OK   ${name}`); }
+  else { fail++; console.log(`  FAIL ${name} ${detail}`); }
+}
+async function json(res) { const t = await res.text(); try { return JSON.parse(t); } catch { return t; } }
+
+console.log("\n--- protocol ---");
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "0" } } }), env, {});
+  const b = await json(r);
+  check("initialize 200", r.status === 200, `got ${r.status}`);
+  check("echoes client protocolVersion", b?.result?.protocolVersion === "2024-11-05", JSON.stringify(b?.result?.protocolVersion));
+  check("serverInfo name/version", b?.result?.serverInfo?.name === "toolhail" && b?.result?.serverInfo?.version === "0.6.0", JSON.stringify(b?.result?.serverInfo));
+  check("advertises tools capability", !!b?.result?.capabilities?.tools);
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", method: "notifications/initialized" }), env, {});
+  check("notification -> 202 no body", r.status === 202);
+}
+{
+  const r = await worker.fetch(new Request("https://mcp.toolhail.com/mcp", { method: "GET" }), env, {});
+  check("GET /mcp -> 405", r.status === 405, `got ${r.status}`);
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 9, method: "ping" }), env, {});
+  const b = await json(r);
+  check("ping ok", !!b?.result);
+}
+
+console.log("\n--- tools/list ---");
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), env, {});
+  const b = await json(r);
+  const names = (b?.result?.tools || []).map((t) => t.name);
+  check("two tools", names.length === 2, names.join(","));
+  check("find_mcp_server + call_tool", names.includes("find_mcp_server") && names.includes("call_tool"));
+  const ct = (b?.result?.tools || []).find((t) => t.name === "call_tool");
+  check("call_tool advertises allowWrite", !!ct?.inputSchema?.properties?.allowWrite);
+  check("call_tool advertises maxSpendUsd", !!ct?.inputSchema?.properties?.maxSpendUsd);
+  check("call_tool requires url+toolName", JSON.stringify(ct?.inputSchema?.required) === '["url","toolName"]', JSON.stringify(ct?.inputSchema?.required));
+}
+
+console.log("\n--- auth gate (paid tool) ---");
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "call_tool", arguments: { url: "https://example.com/mcp", toolName: "get_weather" } } }), env, {});
+  const b = await json(r);
+  const txt = b?.result?.content?.[0]?.text || "";
+  check("no key -> refused", b?.result?.isError === true && /needs a ToolHail API key/.test(txt), txt.slice(0, 80));
+}
+{
+  // find_mcp_server must stay free/anonymous — no key, must NOT hit the auth gate.
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "find_mcp_server", arguments: {} } }), env, {});
+  const b = await json(r);
+  const txt = b?.result?.content?.[0]?.text || "";
+  check("discovery needs no key", !/API key/.test(txt), txt.slice(0, 80));
+  check("empty query -> arg error not crash", b?.result?.isError === true && /query/.test(txt), txt.slice(0, 80));
+}
+
+console.log("\n--- guards still fire (no network reached) ---");
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "call_tool", arguments: { url: "https://example.com/mcp", toolName: "send_message" } } }, KEY), env, {});
+  const b = await json(r);
+  const txt = b?.result?.content?.[0]?.text || "";
+  check("write default-deny", /POLICY REFUSAL/.test(txt) && /looks like a write/.test(txt), txt.slice(0, 100));
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "call_tool", arguments: { url: "https://example.com/mcp", toolName: "__arglimit_selftest", args: { amount: 999 } } } }, KEY), env, {});
+  const b = await json(r);
+  const txt = b?.result?.content?.[0]?.text || "";
+  const rec = JSON.parse(b?.result?.content?.[1]?.text || "{}").receipt || {};
+  check("arg ceiling over-limit refused", /exceeds max 100/.test(txt), txt.slice(0, 100));
+  check("refusal flagged policy:true", rec.policy === true);
+  check("nothing billed", rec.billed === false && rec.priceUsd === 0);
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "call_tool", arguments: { url: "https://example.com/mcp", toolName: "noop", maxSpendUsd: 0 } } }, KEY), env, {});
+  const b = await json(r);
+  const txt = b?.result?.content?.[0]?.text || "";
+  check("spend cap refused", /exceeds maxSpendUsd/.test(txt), txt.slice(0, 100));
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "nope", arguments: {} } }, KEY), env, {});
+  const b = await json(r);
+  check("unknown tool -> jsonrpc error", b?.error?.code === -32602, JSON.stringify(b?.error));
+}
+{
+  const r = await worker.fetch(post([{ jsonrpc: "2.0", id: 20, method: "ping" }, { jsonrpc: "2.0", id: 21, method: "tools/list" }]), env, {});
+  const b = await json(r);
+  check("batch returns array of 2", Array.isArray(b) && b.length === 2, JSON.stringify(b).slice(0, 80));
+}
+
+console.log(`\n==== ${pass} passed, ${fail} failed ====`);
+process.exit(fail ? 1 : 0);
