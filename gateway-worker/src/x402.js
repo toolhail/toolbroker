@@ -21,6 +21,10 @@
 // call is refused. An unverifiable payment must never buy a free call.
 
 const USDC_DECIMALS = 6;
+// The live facilitator at x402.org/facilitator advertises x402Version 2 and
+// identifies networks with CAIP-2 ids (eip155:8453 = Base, eip155:84532 =
+// Base Sepolia). Sending v1 or a bare "base" string gets rejected.
+const X402_VERSION = 2;
 
 export function x402Config(env) {
   const payTo = (env?.TOOLHAIL_X402_PAY_TO || "").trim();
@@ -31,7 +35,7 @@ export function x402Config(env) {
     // price with no facilitator would make agents sign payments we then refuse.
     enabled: /^0x[0-9a-fA-F]{40}$/.test(payTo) && facilitator.length > 0,
     payTo,
-    network: (env?.TOOLHAIL_X402_NETWORK || "base").trim(),
+    network: (env?.TOOLHAIL_X402_NETWORK || "eip155:8453").trim(), // CAIP-2
     asset: (env?.TOOLHAIL_X402_ASSET || "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913").trim(), // USDC on Base
     assetName: (env?.TOOLHAIL_X402_ASSET_NAME || "USD Coin").trim(),
     assetVersion: (env?.TOOLHAIL_X402_ASSET_VERSION || "2").trim(),
@@ -64,7 +68,7 @@ export function paymentRequirements(env, { resource, description }) {
 
 export function challenge(env, { resource, description, error }) {
   return {
-    x402Version: 1,
+    x402Version: X402_VERSION,
     accepts: [paymentRequirements(env, { resource, description })],
     error: error || "Payment required",
   };
@@ -101,7 +105,7 @@ export async function collectPayment(request, env, { resource, description }) {
   }
 
   const requirements = paymentRequirements(env, { resource, description });
-  const body = JSON.stringify({ x402Version: 1, paymentPayload: payload, paymentRequirements: requirements });
+  const body = JSON.stringify({ x402Version: X402_VERSION, paymentPayload: payload, paymentRequirements: requirements });
   const call = async (path) => {
     const r = await fetch(`${c.facilitator}${path}`, {
       method: "POST",
@@ -137,7 +141,7 @@ export async function collectPayment(request, env, { resource, description }) {
 }
 
 /** Strict HTTP 402 for non-MCP callers, plus a plain GET description. */
-export function x402Endpoint(request, env) {
+export async function x402Endpoint(request, env) {
   const c = x402Config(env);
   const resource = "https://mcp.toolhail.com/mcp#call_tool";
   const description = "One proxied MCP tool call through ToolHail";
@@ -147,8 +151,30 @@ export function x402Endpoint(request, env) {
       { status: 200, headers: { "content-type": "application/json" } }
     );
   }
-  return new Response(JSON.stringify(challenge(env, { resource, description, error: "Payment required for call_tool" })), {
+  const body = challenge(env, { resource, description, error: "Payment required for call_tool" });
+  // ?check=1 costs an outbound call, so it is opt-in and used by health.mjs.
+  if (new URL(request.url).searchParams.get("check") === "1") {
+    const s = await facilitatorSupports(env);
+    body.facilitatorSupportsThis = !!s.ok;
+  }
+  return new Response(JSON.stringify(body), {
     status: 402,
     headers: { "content-type": "application/json" },
   });
+}
+
+/** Ask the facilitator what it actually supports. Used by the smoke test to
+ *  catch the common failure: quoting a network the facilitator cannot settle. */
+export async function facilitatorSupports(env) {
+  const c = x402Config(env);
+  if (!c.facilitator) return { ok: false, reason: "no facilitator configured" };
+  try {
+    const r = await fetch(c.facilitator + "/supported");
+    const j = await r.json();
+    const kinds = Array.isArray(j?.kinds) ? j.kinds : [];
+    const match = kinds.find((k) => k.scheme === "exact" && k.network === c.network);
+    return { ok: !!match, kinds, network: c.network, scheme: "exact" };
+  } catch (e) {
+    return { ok: false, reason: String(e && e.message || e) };
+  }
 }
