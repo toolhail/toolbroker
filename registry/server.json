@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.toolhail/gateway",
-  "description": "Find and call the right MCP server for any task - pay per use, no install.",
-  "version": "0.2.0",
+  "description": "Guarded MCP gateway: find and call MCP servers you never installed. Writes refused by default.",
+  "version": "0.6.0",
   "repository": {
     "url": "https://github.com/toolhail/toolbroker",
     "source": "github"

@@ -38,3 +38,7 @@ Thumbs.db
 
 # stray pasted images at repo root
 /image-*.png
+
+# health routine output (regenerated daily)
+health-history.log
+**/health-history.log

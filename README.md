@@ -1,11 +1,24 @@
 # ToolHail
 
-**The discovery-and-payment layer for AI agents.** ToolHail lets an AI agent find the right [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server for any task and call it — paying per use — without installing anything.
+**A guarded MCP gateway: let your agent use tools you haven't vetted.** ToolHail lets an AI agent find an [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server for a task and call it without installing it, and checks every call before it runs.
 
-There are 10,000+ MCP servers an agent could use, and no good way to discover and use one *mid-task*. ToolHail closes that gap with two tools:
+- 🔎 **`find_mcp_server`** *(free, no key)*: describe a capability in plain language (`"query a Postgres database"`, `"send a Slack message"`) and get ranked, deduplicated MCP servers from the major registries with setup.
+- 🛡️ **`call_tool`** *(free API key during early access)*: proxy one call to a remote MCP server, behind these guards:
 
-- 🔎 **`find_mcp_server`** *(free)* — describe a capability in plain language (`"query a Postgres database"`, `"send a Slack message"`, `"scrape a web page"`) and get ranked, deduplicated MCP servers from every major registry (mcp.so, PulseMCP, Smithery, Glama) with ready-to-paste setup.
-- ⚡ **`call_tool`** *(paid)* — invoke a discovered remote MCP server through ToolHail's SSRF-guarded proxy. No install, one hop; each successful call is metered and billed through Stripe.
+| Guard | What happens |
+|---|---|
+| Write default-deny | Tools named like `create`/`update`/`delete`/`send`/`pay`/`deploy` are refused unless the call passes `allowWrite: true` |
+| Loud refusals | Refusals carry `policy: true` and a reason, so harnesses don't confuse them with errors and agents stop retrying variations |
+| Untrusted output | Downstream output is stripped of control/ANSI characters and labelled as data, not instructions |
+| Receipts | Every call, refused ones included, returns server, tool, gate decision, outcome and price |
+| SSRF guard | Public HTTPS only; loopback, private ranges and metadata IPs blocked |
+| Spend cap | `maxSpendUsd` refuses the call before it runs if the fee would exceed it |
+
+Self-hosters also get `TOOLHAIL_ALLOWED_TOOLS`, `TOOLHAIL_BLOCKED_TOOLS`, `TOOLHAIL_ALLOWED_HOSTS` and `TOOLHAIL_ARG_LIMITS` (per-argument ceilings such as `daily_budget <= 500`), configured per gateway.
+
+**Known limits:** the write check is name-based, so a write hidden behind an innocent name, or a catch-all tool like `mutate`, is not caught by it. Per-account spend windows that read live account state are the planned fix and are not built.
+
+Get a key: https://mcp.toolhail.com/keys
 
 ## Use it
 
@@ -28,13 +41,13 @@ https://apify.com/01010101/mcp-scout
 
 ## How it works
 
-1. **Discover** — the agent hits a capability gap and asks `find_mcp_server`, which searches the registries and returns the best-fit servers, ranked for usability.
-2. **Execute** — instead of installing, the agent calls the chosen tool via `call_tool`; ToolHail proxies it in one hop, nothing to configure.
-3. **Settle** — each successful call is metered and billed through Stripe. The agent pays for exactly what it used.
+1. **Find**: the agent asks `find_mcp_server` for a capability and gets hosted servers it can call right away.
+2. **Check**: the agent calls the tool via `call_tool`; the guards run first, and a refusal executes and bills nothing.
+3. **Run and record**: allowed calls go out in one hop and come back sanitized, with a receipt.
 
 ## Why it exists
 
-An agent's toolset is fixed at configuration time, but real tasks need capabilities the agent doesn't have. Today the options are "hard-code every server you might ever need" or "give up." ToolHail makes tools a **runtime resource**: discovered on demand, called through one endpoint, paid per use. It is discovery *and* payment infrastructure for the agentic web — built entirely on the open Model Context Protocol.
+An agent's toolset is fixed when you configure it, and the safe default is to keep it small. But real tasks keep needing tools you didn't add. Installing every server you might need means trusting all of them with your agent's full freedom; refusing means the agent gives up. ToolHail is the middle option: the agent can reach a tool nobody vetted in advance, but it can't write without saying so, and every call leaves a trace.
 
 ## Repo layout
 

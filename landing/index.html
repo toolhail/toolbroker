@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ToolHail — the tool layer for AI agents</title>
-<meta name="description" content="ToolHail is the discovery-and-payment layer for AI agents: find the right MCP server for any task and call it, paying per use — no install. Built on the Model Context Protocol.">
-<meta name="keywords" content="MCP server discovery, AI agent tools, find MCP server, Model Context Protocol, remote MCP, MCP gateway, agent payments, pay per call, tool discovery, agentic commerce">
+<title>ToolHail — let your agent use tools you haven't vetted</title>
+<meta name="description" content="ToolHail is a guarded MCP gateway. Your AI agent can find and call MCP servers you never installed, while writes are refused by default, every call gets a receipt, and tool output is treated as data, not instructions.">
+<meta name="keywords" content="MCP gateway, MCP security, AI agent guardrails, agent write protection, MCP proxy, find MCP server, Model Context Protocol, remote MCP, agent spend cap, tool call receipts, prompt injection MCP">
 <link rel="canonical" href="https://toolhail.com/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0c0f17">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ToolHail">
-<meta property="og:title" content="ToolHail — the tool layer for AI agents">
-<meta property="og:description" content="Your agent can find the tool it's missing — and pay for it. ToolHail is the discovery-and-payment layer for AI agents, built on the Model Context Protocol.">
+<meta property="og:title" content="ToolHail — let your agent use tools you haven't vetted">
+<meta property="og:description" content="A guarded MCP gateway. Your agent can reach tools you never installed, but it can't write on its own, and every call leaves a receipt.">
 <meta property="og:url" content="https://toolhail.com/">
 <meta property="og:image" content="https://toolhail.com/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ToolHail — the tool layer for AI agents">
-<meta name="twitter:description" content="Your agent can find the tool it's missing — and pay for it. Discovery + payment infrastructure for the agentic web.">
+<meta name="twitter:title" content="ToolHail — let your agent use tools you haven't vetted">
+<meta name="twitter:description" content="A guarded MCP gateway: writes refused by default, a receipt for every call, tool output treated as data.">
 <meta name="twitter:image" content="https://toolhail.com/og.png">
 <script type="application/ld+json">
 {
@@ -30,7 +30,7 @@
       "name": "ToolHail",
       "url": "https://toolhail.com/",
       "logo": "https://toolhail.com/og.png",
-      "description": "Discovery-and-payment infrastructure for AI agents, built on the Model Context Protocol.",
+      "description": "A guarded MCP gateway that lets AI agents use tools nobody vetted in advance, built on the Model Context Protocol.",
       "sameAs": ["https://github.com/toolhail/toolbroker"]
     },
     {
@@ -47,17 +47,22 @@
       "operatingSystem": "Any (hosted MCP server, Streamable HTTP)",
       "url": "https://toolhail.com/",
       "downloadUrl": "https://mcp.toolhail.com/mcp",
-      "description": "ToolHail lets an AI agent find the right MCP server for any task and call it, paying per use, without installing anything. find_mcp_server searches every major MCP registry (mcp.so, PulseMCP, Smithery, Glama); call_tool proxies and meters a call to any remote MCP server via Stripe.",
+      "description": "ToolHail is a guarded MCP gateway. An AI agent can find an MCP server for a task and call it without installing it, while ToolHail checks every call before it runs: write-looking tools are refused unless the call explicitly confirms the write, only public HTTPS endpoints are reachable, refusals are machine-flagged so agents stop retrying, tool output is sanitized and labelled as untrusted data, and every call returns a receipt.",
       "featureList": [
-        "find_mcp_server — free plain-language MCP server discovery across every major registry",
-        "call_tool — paid, metered proxy to any remote MCP server (Stripe billing)"
+        "Writes refused by default: create/update/delete/send/pay-style tools need allowWrite:true",
+        "Per-call receipt: server, tool, gate decision, outcome, price",
+        "Loud refusals flagged policy:true so agents do not retry variations",
+        "Tool output stripped of control characters and labelled as data, not instructions",
+        "SSRF guard: public HTTPS endpoints only",
+        "Per-call spend cap (maxSpendUsd)",
+        "find_mcp_server: free plain-language MCP server discovery across the major registries"
       ],
       "provider": { "@id": "https://toolhail.com/#org" },
       "offers": {
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "USD",
-        "description": "Free tool discovery via find_mcp_server; pay-per-call execution via call_tool."
+        "description": "Free discovery via find_mcp_server; guarded execution via call_tool with a free API key during early access."
       }
     }
   ]
@@ -135,6 +140,20 @@
   .term-body .ok { color: var(--ok); }
   .term-body .dim { color: var(--muted); }
   .term-body .bill { color: var(--gold); font-weight: 700; }
+  .term-body .no { color: #e5786d; font-weight: 700; }
+
+  /* guards grid */
+  .guards { padding: 40px 0 10px; }
+  .guard-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .guard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .guard h4 { font-family: var(--mono); font-size: 15.5px; margin: 0 0 8px; letter-spacing: -.2px; }
+  .guard p { color: var(--muted); margin: 0; font-size: 14.5px; }
+  .guard code { font-family: var(--mono); font-size: 12.5px; color: var(--gold); }
+
+  /* honest limits */
+  .limits { margin: 40px 0 0; border-left: 2px solid var(--gold); padding: 4px 0 4px 20px; max-width: 70ch; }
+  .limits h4 { font-family: var(--mono); font-size: 15px; margin: 0 0 6px; }
+  .limits p { color: var(--muted); margin: 0 0 8px; font-size: 14.5px; }
 
   /* split tiers */
   .tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 40px 0; }
@@ -174,7 +193,7 @@
 
   @media (max-width: 820px) {
     .hero { grid-template-columns: 1fr; padding-top: 44px; }
-    .tiers, .steps { grid-template-columns: 1fr; }
+    .tiers, .steps, .guard-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -183,47 +202,68 @@
 <nav class="wrap">
   <div class="brand">tool<span class="b">hail</span></div>
   <div class="nav-links">
+    <a href="#guards">What it stops</a>
     <a href="#how">How it works</a>
-    <a href="#tiers">Pricing model</a>
     <a href="/guide">Guide</a>
-    <a href="https://mcp.toolhail.com/keys">Get a key</a>
-    <a href="https://apify.com/01010101/mcp-scout" class="btn">Try MCP Scout →</a>
+    <a href="https://mcp.toolhail.com/keys" class="btn">Get a free key →</a>
   </div>
 </nav>
 
 <header class="hero wrap">
   <div>
-    <div class="eyebrow">The tool layer for AI agents</div>
-    <h1>Your agent can <span class="u">find</span> the tool it's missing — and <span class="u">pay</span> for it.</h1>
-    <p class="lede">There are 10,000+ MCP servers your agent could use and no way for it to discover them mid-task. ToolHail is the discovery-and-payment layer: agents search for a capability, wire it up, and pay per call — automatically.</p>
+    <div class="eyebrow">A guarded MCP gateway</div>
+    <h1>Let your agent use tools <span class="u">you haven't vetted</span>.</h1>
+    <p class="lede">Your agent can find an MCP server for a task and call it without installing anything. ToolHail checks each call before it runs. Anything that looks like a write gets refused unless the call says the write is intended, every call leaves a receipt, and whatever the tool sends back is treated as data, not instructions.</p>
     <div class="cta-row">
-      <a href="https://apify.com/01010101/mcp-scout" class="btn primary">Try it free</a>
-      <a href="#how" class="btn">See how it works</a>
+      <a href="https://mcp.toolhail.com/keys" class="btn primary">Get a free API key</a>
+      <a href="#guards" class="btn">See what it stops</a>
     </div>
   </div>
 
-  <div class="term" role="img" aria-label="Terminal showing an AI agent discovering and calling a tool through ToolHail for two cents">
+  <div class="term" role="img" aria-label="Terminal: ToolHail refuses an agent's unconfirmed send_message call, then allows it once the write is confirmed, returning a receipt">
     <div class="term-bar"><i></i><i></i><i></i><span class="t">agent-session</span></div>
-    <div class="term-body"><span class="who">agent&gt;</span> I need to query a Postgres database
-<span class="tb">toolhail&gt;</span> found 3 servers · ai.waystation/postgres <span class="dim">(hosted, no install)</span>
-<span class="who">agent&gt;</span> call_tool ai.waystation/postgres "SELECT count(*) …"
-<span class="tb">toolhail&gt;</span> <span class="ok">✓</span> result returned <span class="dim">·</span> <span class="bill">billed $0.02</span></div>
+    <div class="term-body"><span class="who">agent&gt;</span> call_tool slack/send_message { channel: "#general", … }
+<span class="tb">toolhail&gt;</span> <span class="no">POLICY REFUSAL</span> "send_message" looks like a write
+         <span class="dim">nothing ran · nothing billed · policy:true</span>
+<span class="who">agent&gt;</span> <span class="dim">(asks you, you say yes)</span>
+<span class="who">agent&gt;</span> call_tool slack/send_message { …, allowWrite: true }
+<span class="tb">toolhail&gt;</span> <span class="ok">✓</span> sent <span class="dim">· receipt</span> <span class="bill">c_8f2a…</span> <span class="dim">gate: write confirmed</span></div>
   </div>
 </header>
 
-<section class="tiers wrap" id="tiers">
-  <div class="tier free">
-    <span class="tag">free · discovery</span>
-    <h3>find_mcp_server</h3>
-    <p>Describe a task in plain language. Get ranked MCP servers from every registry, deduplicated, with paste-ready setup. Free, so it's the obvious front door.</p>
-    <code>find_mcp_server({ query: "send slack messages" })</code>
+<section class="guards wrap" id="guards">
+  <div class="section-label">What it stops, on every call_tool</div>
+  <div class="guard-grid">
+    <div class="guard">
+      <h4>Unasked-for writes</h4>
+      <p>Tools named like <code>create</code>, <code>update</code>, <code>delete</code>, <code>send</code>, <code>pay</code> or <code>deploy</code> are refused unless the call passes <code>allowWrite: true</code>. Reads go through.</p>
+    </div>
+    <div class="guard">
+      <h4>Retry loops</h4>
+      <p>A refusal is flagged <code>policy: true</code> and says why, so your harness can tell a deliberate block from a network error and the agent stops rephrasing the same call.</p>
+    </div>
+    <div class="guard">
+      <h4>Instructions hidden in output</h4>
+      <p>Downstream output has control and ANSI characters stripped and comes back labelled as untrusted data, not something the agent should obey.</p>
+    </div>
+    <div class="guard">
+      <h4>Calls you can't trace</h4>
+      <p>Every call returns a receipt: server, tool, the gate decision, outcome and price. Refused calls get one too.</p>
+    </div>
+    <div class="guard">
+      <h4>Internal network access</h4>
+      <p>Only public HTTPS endpoints are reachable. Loopback, private ranges and cloud metadata addresses are blocked before any connection opens.</p>
+    </div>
+    <div class="guard">
+      <h4>Surprise fees</h4>
+      <p>Pass <code>maxSpendUsd</code> and the call is refused before it runs if ToolHail's fee would exceed it.</p>
+    </div>
   </div>
-  <div class="tier paid">
-    <span class="tag">paid · execution</span>
-    <h3>call_tool</h3>
-    <p>Invoke a discovered tool without installing anything. ToolHail proxies the call, meters it, and settles — a flat fee plus whatever the underlying tool costs.</p>
-    <code>call_tool({ url, toolName, args }) · billed per call</code>
-    <p style="margin:14px 0 0"><a href="https://mcp.toolhail.com/keys" style="color:var(--gold);text-decoration:none;border-bottom:1px solid var(--gold-dim)">Get a free API key →</a></p>
+
+  <div class="limits">
+    <h4>What it doesn't do yet</h4>
+    <p>The write check goes by tool name. A tool that writes under an innocent name gets through, and on a tool like Google Ads <code>mutate</code>, one name covers a harmless pause and a 10x budget change alike. The real fix is a spend window per account that reads the account's live state, and that isn't built yet.</p>
+    <p>Allowlists, blocklists and per-argument ceilings (for example <code>daily_budget &lt;= 500</code>) exist in the code but are set per gateway, not per caller. Today you get those by running your own copy.</p>
   </div>
 </section>
 
@@ -232,33 +272,49 @@
   <div class="steps">
     <div class="step">
       <div class="n">01</div>
-      <h4>Discover</h4>
-      <p>The agent hits a capability gap and asks ToolHail. It searches the registries and returns the best-fit servers, ranked for usability.</p>
+      <h4>Find</h4>
+      <p>The agent describes what it needs. <code>find_mcp_server</code> searches the major MCP registries and returns hosted servers it can call right away. Free, no key.</p>
     </div>
     <div class="step">
       <div class="n">02</div>
-      <h4>Execute</h4>
-      <p>Instead of installing, the agent calls the tool through ToolHail's proxy — one hop, result returned, nothing to configure.</p>
+      <h4>Check</h4>
+      <p>The agent calls the tool through <code>call_tool</code>. Before anything runs, ToolHail applies the guards above. A refusal executes nothing and bills nothing.</p>
     </div>
     <div class="step">
       <div class="n">03</div>
-      <h4>Settle</h4>
-      <p>Each successful call is metered and billed through Stripe. The agent pays for exactly what it used; you keep the margin.</p>
+      <h4>Run and record</h4>
+      <p>Allowed calls go out in one hop. The result comes back sanitized, with a receipt you can log or show the user.</p>
     </div>
+  </div>
+</section>
+
+<section class="tiers wrap" id="tiers">
+  <div class="tier free">
+    <span class="tag">free · discovery</span>
+    <h3>find_mcp_server</h3>
+    <p>Plain-language search across the major MCP registries, deduplicated, with paste-ready setup. No key needed.</p>
+    <code>claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp</code>
+  </div>
+  <div class="tier paid">
+    <span class="tag">early access · guarded calls</span>
+    <h3>call_tool</h3>
+    <p>Needs an API key. Keys are free while ToolHail is early. When you request one, you may get a short email asking what you're building, since that decides what gets built next.</p>
+    <code>call_tool({ url, toolName, args, allowWrite?, maxSpendUsd? })</code>
+    <p style="margin:14px 0 0"><a href="https://mcp.toolhail.com/keys" style="color:var(--gold);text-decoration:none;border-bottom:1px solid var(--gold-dim)">Get a free API key →</a></p>
   </div>
 </section>
 
 <section class="live wrap">
   <div>
-    <span class="pulse"><i></i> Live now on the Apify Store</span>
+    <span class="pulse"><i></i> Also live on the Apify Store</span>
     <h4>MCP Scout</h4>
-    <p>The discovery engine, already shipping: plain-language task → ranked MCP servers with configs. Pay-per-search, callable by any agent.</p>
+    <p>The discovery engine on its own: plain-language task in, ranked MCP servers with configs out. Pay per search.</p>
   </div>
-  <a href="https://apify.com/01010101/mcp-scout" class="btn primary">Open MCP Scout →</a>
+  <a href="https://apify.com/01010101/mcp-scout" class="btn">Open MCP Scout →</a>
 </section>
 
 <footer class="wrap">
-  <span>ToolHail — discovery &amp; payment infrastructure for the agentic web.</span>
+  <span>ToolHail: a guarded MCP gateway for AI agents.</span>
   <span><a href="/guide">Guide</a> · <a href="https://github.com/toolhail/toolbroker">GitHub</a> · <a href="https://mcp.toolhail.com/mcp">MCP endpoint</a></span>
   <span>Built on the Model Context Protocol.</span>
 </footer>
