@@ -1,12 +1,12 @@
 # MCP Scout — find the right MCP server for any task
 
-Describe what you need in plain language. MCP Scout searches multiple MCP registries (the official Model Context Protocol registry and PulseMCP), deduplicates and ranks the results, and returns the best matches **with ready-to-paste setup configs** for Claude Code, Claude Desktop, Cursor, and any MCP-compatible client.
+Describe what you need in plain language. MCP Scout searches the official Model Context Protocol registry (and PulseMCP, when an API key is configured), deduplicates and ranks the results, and returns the best matches **with ready-to-paste setup configs** for Claude Code, Claude Desktop, Cursor, and any MCP-compatible client.
 
 Built for both humans and AI agents: an agent can call this actor mid-task to discover and wire up the capability it's missing.
 
 ## Why not just browse a registry?
 
-- **One query, all registries** — results are merged and deduplicated across sources.
+- **One query, merged results** — the same server listed several times, or under several versions, comes back once.
 - **Ranked for usability, not just relevance** — hosted remotes (zero install) and actively maintained servers rank higher; GitHub stars break ties.
 - **Zero-friction setup** — every result includes the exact `claude mcp add …` command and the JSON `mcpServers` snippet, for remote, npm, and PyPI variants.
 

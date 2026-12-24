@@ -1,0 +1,20 @@
+{
+    "$schema": "https://apify-projects.github.io/actor-json-schemas/output.json?v=0.3",
+    "actorOutputSchemaVersion": 1,
+    "title": "MCP Scout output",
+    "description": "Ranked, deduplicated MCP servers for the task you described. The dataset holds one item per matching server; the key-value store record holds the whole search result, including how many candidates were considered and which registries failed.",
+    "properties": {
+        "servers": {
+            "type": "string",
+            "title": "Matching MCP servers",
+            "description": "One item per server, best match first, each with install commands and a ready-to-paste JSON config.",
+            "template": "{{links.apiDefaultDatasetUrl}}/items"
+        },
+        "fullResult": {
+            "type": "string",
+            "title": "Full search result",
+            "description": "The query as parsed, the total number of candidates considered, and any registry that did not answer.",
+            "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/OUTPUT"
+        }
+    }
+}

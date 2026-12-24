@@ -1,5 +1,8 @@
 const OFFICIAL_REGISTRY = 'https://registry.modelcontextprotocol.io/v0/servers';
-const PULSE_API = 'https://api.pulsemcp.com/v0beta/servers';
+const PULSE_API = 'https://api.pulsemcp.com/v0.1/servers';
+// PulseMCP's open v0beta API was sunset in September 2026. Its replacement needs a
+// key, so this source is skipped unless one is set rather than failing every run.
+const PULSE_KEY = process.env.PULSEMCP_API_KEY || '';
 
 const STOPWORDS = new Set([
   'a', 'an', 'the', 'i', 'need', 'want', 'to', 'for', 'of', 'in', 'on', 'with',
@@ -14,18 +17,20 @@ function tokenize(text) {
     .filter((w) => w.length > 1 && !STOPWORDS.has(w));
 }
 
-async function fetchJson(url, attempt = 0) {
+async function fetchJson(url, attempt = 0, headers = {}) {
   const res = await fetch(url, {
     headers: {
       accept: 'application/json',
       'user-agent': 'mcp-scout/0.1 (Apify actor)',
+      ...headers,
     },
   });
   if (!res.ok) {
-    // PulseMCP intermittently returns 410 under load; retry transient failures.
-    if (attempt < 2 && (res.status === 410 || res.status === 429 || res.status >= 500)) {
+    // Retry only what can succeed on a second try. 410 Gone is permanent: retrying it
+    // is what made every sunset PulseMCP call cost three requests and 1.2s of sleep.
+    if (attempt < 2 && (res.status === 429 || res.status >= 500)) {
       await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-      return fetchJson(url, attempt + 1);
+      return fetchJson(url, attempt + 1, headers);
     }
     throw new Error(`${url} -> HTTP ${res.status}`);
   }
@@ -79,7 +84,7 @@ export async function searchOfficialRegistry(query, limit = 30) {
 
 export async function searchPulseMcp(query, limit = 30) {
   const url = `${PULSE_API}?query=${encodeURIComponent(query)}&count_per_page=${limit}`;
-  const data = await fetchJson(url);
+  const data = await fetchJson(url, 0, { 'X-API-Key': PULSE_KEY });
   const items = data.servers || [];
   return items
     .map((s) => ({
@@ -191,27 +196,42 @@ export async function findMcpServers(query, { maxResults = 5, requireRemote = fa
   const searchTerms = queryTokens.length ? queryTokens.slice(0, 5) : [query.trim().toLowerCase()];
   const jobs = searchTerms.flatMap((term) => [
     searchOfficialRegistry(term, 20).catch((e) => new Error(`official "${term}": ${e.message}`)),
-    searchPulseMcp(term, 20).catch((e) => new Error(`pulsemcp "${term}": ${e.message}`)),
+    // Without a key this would be a guaranteed 401 per term, so don't ask.
+    ...(PULSE_KEY
+      ? [searchPulseMcp(term, 20).catch((e) => new Error(`pulsemcp "${term}": ${e.message}`))]
+      : []),
   ]);
   const settled = await Promise.all(jobs);
   const all = settled.filter((r) => Array.isArray(r)).flat();
   const sourceErrors = settled.filter((r) => r instanceof Error).map((e) => e.message);
 
   const byKey = new Map();
+  // A registry lists several versions of one server and does not always fill the same
+  // fields in each, so copies of a single server can carry different repoUrls (or none).
+  // dedupeKey prefers repoUrl, so those copies would key apart and the same server would
+  // be emitted twice, costing a result slot. The registry id is what settles identity.
+  const keyByName = new Map();
   for (const s of all) {
-    const key = dedupeKey(s);
+    const id = (s.name || '').toLowerCase();
+    const key = (id && keyByName.get(id)) || dedupeKey(s);
+    if (id) keyByName.set(id, key);
     const existing = byKey.get(key);
     if (!existing) {
-      byKey.set(key, { ...s });
+      byKey.set(key, { ...s, source: [s.source] });
     } else {
       existing.stars = existing.stars ?? s.stars;
       if (!existing.remotes.length) existing.remotes = s.remotes;
       if (!existing.packages.length) existing.packages = s.packages;
       if (s.description.length > existing.description.length) existing.description = s.description;
       existing.updatedAt = existing.updatedAt ?? s.updatedAt;
-      existing.source = `${existing.source}+${s.source}`;
+      existing.repoUrl = existing.repoUrl ?? s.repoUrl;
+      existing.website = existing.website ?? s.website;
+      existing.version = existing.version ?? s.version;
+      // Name each registry once: three copies from one registry is not three sources.
+      if (!existing.source.includes(s.source)) existing.source.push(s.source);
     }
   }
+  for (const v of byKey.values()) v.source = v.source.join('+');
 
   let candidates = [...byKey.values()];
   if (requireRemote) candidates = candidates.filter((s) => s.remotes.length > 0);
