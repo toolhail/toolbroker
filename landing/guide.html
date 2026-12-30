@@ -134,6 +134,14 @@
     font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   footer a { color: var(--muted); border-bottom: 1px solid var(--line); }
   footer a:hover { color: var(--text); text-decoration: none; }
+/* matches the home page */
+@font-face{font-family:Schibsted;src:url(/schibsted.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root,:root[data-theme="dark"],:root[data-theme="light"]{color-scheme:light;--ink:#fff;--panel:#fff1ed;--panel-2:#f6f3fa;--line:#e4dcec;--text:#17121f;--muted:#584f63;--gold:#b92a10;--gold-dim:#b92a10;--ok:#146b49;--sans:Schibsted,system-ui,sans-serif}
+@media(prefers-color-scheme:light){:root{--ink:#fff;--panel:#fff1ed;--panel-2:#f6f3fa;--line:#e4dcec;--text:#17121f;--muted:#584f63;--gold:#b92a10;--gold-dim:#b92a10;--ok:#146b49}}
+.brand,.nav-links,.eyebrow,h1,h2,h3,.meta,footer{font-family:var(--sans)}
+h1{font-weight:800;font-size:clamp(36px,6vw,64px);letter-spacing:-.035em;line-height:1}h2{font-size:28px;font-weight:800;letter-spacing:-.025em}h3{font-size:20px}
+.brand{font-size:24px;font-weight:800;letter-spacing:-.04em}.nav-links,.meta,.eyebrow{font-size:16px}.eyebrow{text-transform:none;letter-spacing:0;font-weight:700}
+nav.wrap{border-bottom:0;padding-block:20px}article.wrap{padding-block:46px 20px}.callout{border:0;border-radius:14px}
 </style>
 </head>
 <body>

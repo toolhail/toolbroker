@@ -1,323 +1,149 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ToolHail — let your agent use tools you haven't vetted</title>
-<meta name="description" content="ToolHail is a guarded MCP gateway. Your AI agent can find and call MCP servers you never installed, while writes are refused by default, every call gets a receipt, and tool output is treated as data, not instructions.">
-<meta name="keywords" content="MCP gateway, MCP security, AI agent guardrails, agent write protection, MCP proxy, find MCP server, Model Context Protocol, remote MCP, agent spend cap, tool call receipts, prompt injection MCP">
+<title>ToolHail: developer tools for AI agents</title>
+<meta name="description" content="ToolHail makes developer tools: a guarded gateway for AI agents, a search for MCP servers, spending limits for agents that pay, and drafts for post-quantum security questions.">
 <link rel="canonical" href="https://toolhail.com/">
-<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website"><meta property="og:site_name" content="ToolHail"><meta property="og:title" content="ToolHail: developer tools for AI agents"><meta property="og:description" content="A guarded gateway, a search for MCP servers, spending limits for agents that pay, and drafts for post-quantum questions."><meta property="og:url" content="https://toolhail.com/"><meta property="og:image" content="https://toolhail.com/og.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#0c0f17">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="ToolHail">
-<meta property="og:title" content="ToolHail — let your agent use tools you haven't vetted">
-<meta property="og:description" content="A guarded MCP gateway. Your agent can reach tools you never installed, but it can't write on its own, and every call leaves a receipt.">
-<meta property="og:url" content="https://toolhail.com/">
-<meta property="og:image" content="https://toolhail.com/og.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ToolHail — let your agent use tools you haven't vetted">
-<meta name="twitter:description" content="A guarded MCP gateway: writes refused by default, a receipt for every call, tool output treated as data.">
-<meta name="twitter:image" content="https://toolhail.com/og.png">
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://toolhail.com/#org",
-      "name": "ToolHail",
-      "url": "https://toolhail.com/",
-      "logo": "https://toolhail.com/og.png",
-      "description": "A guarded MCP gateway that lets AI agents use tools nobody vetted in advance, built on the Model Context Protocol.",
-      "sameAs": ["https://github.com/toolhail/toolbroker"]
-    },
-    {
-      "@type": "WebSite",
-      "@id": "https://toolhail.com/#site",
-      "url": "https://toolhail.com/",
-      "name": "ToolHail",
-      "publisher": { "@id": "https://toolhail.com/#org" }
-    },
-    {
-      "@type": "SoftwareApplication",
-      "name": "ToolHail",
-      "applicationCategory": "DeveloperApplication",
-      "operatingSystem": "Any (hosted MCP server, Streamable HTTP)",
-      "url": "https://toolhail.com/",
-      "downloadUrl": "https://mcp.toolhail.com/mcp",
-      "description": "ToolHail is a guarded MCP gateway. An AI agent can find an MCP server for a task and call it without installing it, while ToolHail checks every call before it runs: write-looking tools are refused unless the call explicitly confirms the write, only public HTTPS endpoints are reachable, refusals are machine-flagged so agents stop retrying, tool output is sanitized and labelled as untrusted data, and every call returns a receipt.",
-      "featureList": [
-        "Writes refused by default: create/update/delete/send/pay-style tools need allowWrite:true",
-        "Per-call receipt: server, tool, gate decision, outcome, price",
-        "Loud refusals flagged policy:true so agents do not retry variations",
-        "Tool output stripped of control characters and labelled as data, not instructions",
-        "SSRF guard: public HTTPS endpoints only",
-        "Per-call spend cap (maxSpendUsd)",
-        "find_mcp_server: free plain-language MCP server discovery across the major registries"
-      ],
-      "provider": { "@id": "https://toolhail.com/#org" },
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD",
-        "description": "Free discovery via find_mcp_server; guarded execution via call_tool with a free API key during early access."
-      }
-    }
-  ]
-}
-</script>
 <style>
-  :root {
-    --ink: #0c0f17; --panel: #131a26; --panel-2: #0f1520; --line: #232c3d;
-    --text: #e8edf5; --muted: #8a97ac; --gold: #e6b450; --gold-dim: #b98f3a;
-    --ok: #58c9a3;
-    --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --maxw: 1080px;
-  }
-  @media (prefers-color-scheme: light) {
-    :root {
-      --ink: #f6f4ee; --panel: #fffdf8; --panel-2: #f1ede2; --line: #e2dccb;
-      --text: #1a1d24; --muted: #6a6456; --gold: #a9791b; --gold-dim: #8a6417;
-      --ok: #1f8a63;
-    }
-  }
-  :root[data-theme="dark"] {
-    --ink: #0c0f17; --panel: #131a26; --panel-2: #0f1520; --line: #232c3d;
-    --text: #e8edf5; --muted: #8a97ac; --gold: #e6b450; --gold-dim: #b98f3a; --ok: #58c9a3;
-  }
-  :root[data-theme="light"] {
-    --ink: #f6f4ee; --panel: #fffdf8; --panel-2: #f1ede2; --line: #e2dccb;
-    --text: #1a1d24; --muted: #6a6456; --gold: #a9791b; --gold-dim: #8a6417; --ok: #1f8a63;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--sans);
-    -webkit-font-smoothing: antialiased; line-height: 1.6; }
-  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 22px; }
-  a { color: inherit; }
-
-  /* nav */
-  nav { display: flex; align-items: center; justify-content: space-between;
-    padding: 20px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0;
-    background: color-mix(in srgb, var(--ink) 88%, transparent); backdrop-filter: blur(8px); z-index: 10; }
-  .brand { font-family: var(--mono); font-weight: 700; font-size: 16px; letter-spacing: -.3px; }
-  .brand .b { color: var(--gold); }
-  .nav-links { display: flex; align-items: center; gap: 22px; font-family: var(--mono); font-size: 13px; }
-  .nav-links a { color: var(--muted); text-decoration: none; }
-  .nav-links a:hover { color: var(--text); }
-  .btn { font-family: var(--mono); font-size: 13px; font-weight: 600; text-decoration: none;
-    padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line); color: var(--text);
-    display: inline-flex; align-items: center; gap: 8px; transition: border-color .15s, transform .05s; }
-  .btn:hover { border-color: var(--gold-dim); }
-  .btn:active { transform: translateY(1px); }
-  .btn.primary { background: var(--gold); color: #1a140a; border-color: var(--gold); }
-  .btn.primary:hover { filter: brightness(1.06); }
-  .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-
-  /* hero */
-  .hero { padding: 72px 0 40px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 44px; align-items: center; }
-  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
-    color: var(--gold); margin-bottom: 18px; }
-  h1 { font-family: var(--mono); font-weight: 700; font-size: clamp(30px, 4.6vw, 46px); line-height: 1.08;
-    letter-spacing: -1px; margin: 0 0 18px; text-wrap: balance; }
-  h1 .u { color: var(--gold); }
-  .lede { font-size: 18px; color: var(--muted); max-width: 46ch; margin: 0 0 28px; }
-  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
-
-  /* terminal */
-  .term { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
-    box-shadow: 0 24px 60px -30px rgba(0,0,0,.6); }
-  .term-bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  .term-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); display: block; }
-  .term-bar .t { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: 8px; }
-  .term-body { font-family: var(--mono); font-size: 13.5px; line-height: 1.7; padding: 18px 18px 20px; white-space: pre-wrap; }
-  .term-body .who { color: var(--muted); }
-  .term-body .tb { color: var(--gold); }
-  .term-body .ok { color: var(--ok); }
-  .term-body .dim { color: var(--muted); }
-  .term-body .bill { color: var(--gold); font-weight: 700; }
-  .term-body .no { color: #e5786d; font-weight: 700; }
-
-  /* guards grid */
-  .guards { padding: 40px 0 10px; }
-  .guard-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .guard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
-  .guard h4 { font-family: var(--mono); font-size: 15.5px; margin: 0 0 8px; letter-spacing: -.2px; }
-  .guard p { color: var(--muted); margin: 0; font-size: 14.5px; }
-  .guard code { font-family: var(--mono); font-size: 12.5px; color: var(--gold); }
-
-  /* honest limits */
-  .limits { margin: 40px 0 0; border-left: 2px solid var(--gold); padding: 4px 0 4px 20px; max-width: 70ch; }
-  .limits h4 { font-family: var(--mono); font-size: 15px; margin: 0 0 6px; }
-  .limits p { color: var(--muted); margin: 0 0 8px; font-size: 14.5px; }
-
-  /* split tiers */
-  .tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 40px 0; }
-  .tier { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px; }
-  .tier .tag { font-family: var(--mono); font-size: 12px; letter-spacing: .5px; padding: 3px 10px; border-radius: 999px; }
-  .tier.free .tag { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
-  .tier.paid .tag { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
-  .tier h3 { font-family: var(--mono); font-size: 19px; margin: 16px 0 8px; letter-spacing: -.3px; }
-  .tier p { color: var(--muted); margin: 0 0 14px; }
-  .tier code { font-family: var(--mono); font-size: 12.5px; background: var(--panel-2); border: 1px solid var(--line);
-    padding: 10px 12px; border-radius: 8px; display: block; color: var(--text); overflow-x: auto; }
-
-  /* how it works */
-  .how { padding: 34px 0 10px; }
-  .section-label { font-family: var(--mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
-    color: var(--muted); margin-bottom: 22px; }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .step { border-top: 2px solid var(--gold); padding-top: 16px; }
-  .step .n { font-family: var(--mono); font-size: 13px; color: var(--gold); font-weight: 700; }
-  .step h4 { font-family: var(--mono); font-size: 16px; margin: 8px 0 6px; letter-spacing: -.2px; }
-  .step p { color: var(--muted); margin: 0; font-size: 14.5px; }
-
-  /* live strip */
-  .live { margin: 46px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    padding: 26px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-  .live .pulse { display: inline-flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 13px; color: var(--ok); }
-  .live .pulse i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: pulse 2s infinite; }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); } 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-  @media (prefers-reduced-motion: reduce) { .live .pulse i { animation: none; } }
-  .live h4 { font-family: var(--mono); margin: 6px 0 4px; font-size: 17px; }
-  .live p { margin: 0; color: var(--muted); font-size: 14px; }
-
-  footer { border-top: 1px solid var(--line); padding: 30px 0 50px; color: var(--muted);
-    font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  footer a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
-  footer a:hover { color: var(--text); border-color: var(--gold-dim); }
-
-  @media (max-width: 820px) {
-    .hero { grid-template-columns: 1fr; padding-top: 44px; }
-    .tiers, .steps, .guard-grid { grid-template-columns: 1fr; }
-  }
+@font-face{font-family:Schibsted;src:url(/schibsted.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{color-scheme:light;--ink:#17121f;--coral:#ff6a4d;--cobalt:#1f3fe0;--yellow:#ffc933;--lilac:#cbb7ff}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:400 18px/1.55 Schibsted,system-ui,sans-serif;overflow-x:clip}
+.w{width:min(1240px,100% - 40px);margin-inline:auto}
+h1,h2{font-weight:800;letter-spacing:-.035em;line-height:.98;margin:0;text-wrap:balance}p{margin:0 0 16px}a{color:inherit}
+:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+.btn{display:inline-flex;align-items:center;min-height:50px;padding:10px 24px;border-radius:99px;background:var(--ink);color:#fff;font-weight:700;font-size:17px;text-decoration:none;margin:0 8px 8px 0}
+.btn.o{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}.btn:hover{text-decoration:underline}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{font-family:Schibsted,system-ui,sans-serif;font-weight:700}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<style>
+nav{display:flex;justify-content:space-between;align-items:center;padding-block:20px}nav b{font-size:24px;font-weight:800;letter-spacing:-.04em}nav div{display:flex;gap:22px}nav div a{text-decoration:none;font-weight:600;font-size:16px;padding-block:10px}nav div a:hover{text-decoration:underline}
+.hero{overflow:clip}.hero h1{font-size:clamp(44px,min(8.2vw,13.5vh),124px);margin:clamp(20px,3vh,44px) 0 18px}.hero .l{font-size:clamp(19px,1.9vw,24px);max-width:62ch;margin-bottom:clamp(28px,4vh,48px)}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+.cols a{display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;padding:24px clamp(16px,2vw,30px) 0;overflow:hidden;font-weight:700;font-size:clamp(17px,1.5vw,21px);line-height:1.2}
+.cols a span{display:block;font-weight:400;font-size:16px;line-height:1.4;margin-top:6px}.cols a:hover svg{translate:0 -10px}.cols svg{transition:translate .3s;margin-top:24px}
+.c1{background:var(--coral);min-height:350px}.c2{background:var(--cobalt);color:#fff;min-height:310px}.c3{background:var(--yellow);min-height:380px}.c4{background:var(--lilac);min-height:330px}
+@media(min-width:861px){.hero{display:flex;flex-direction:column;min-height:100vh}.hero>.w{width:min(1240px,100% - 40px)}.cols{flex:1;align-items:stretch}.c1{margin-top:30px}.c2{margin-top:70px}.c4{margin-top:50px}}
+@media(max-width:820px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.cols a{min-height:300px}}
+</style>
+<header class="hero"><div class="w">
+<nav aria-label="Main"><b>toolhail</b><div><a href="/guide">Guide</a><a href="#contact">Contact</a></div></nav>
+<h1>Developer tools that show their work</h1>
+<p class="l">A refused call comes with a reason. A finding comes with the file and line. You can check what our tools tell you before you act on it.</p></div>
+<div class="cols">
+<a class="c1" href="#gateway"><div>Gateway<span>Let agents use outside tools, with checks</span></div>
+<svg viewBox="0 0 200 150" aria-hidden="true"><rect x="24" y="40" width="34" height="110" fill="#17121f"/><g transform="rotate(-24 41 62)"><rect x="41" y="52" width="190" height="20" fill="#fff"/><path d="M75 52h26l-12 20H63zM127 52h26l-12 20h-26zM179 52h26l-12 20h-26z" fill="#c22c12"/></g><circle cx="41" cy="62" r="17" fill="#ffc933"/></svg></a>
+<a class="c2" href="#scout"><div>MCP Scout<span>Find the right server for a task</span></div>
+<svg viewBox="0 0 200 130" aria-hidden="true"><g fill="#5c76f5"><rect x="0" y="20" width="26" height="26"/><rect x="42" y="20" width="26" height="26"/><rect x="126" y="20" width="26" height="26"/><rect x="168" y="20" width="26" height="26"/><rect x="0" y="62" width="26" height="26"/><rect x="168" y="62" width="26" height="26"/><rect x="0" y="104" width="26" height="26"/><rect x="42" y="104" width="26" height="26"/></g><circle cx="98" cy="68" r="44" fill="#fff"/><rect x="82" y="52" width="32" height="32" fill="#ffc933"/><path d="M130 100l40 40" stroke="#fff" stroke-width="18"/></svg></a>
+<a class="c3" href="#spendleash"><div>SpendLeash<span>Spending limits for agents that pay</span></div>
+<svg viewBox="0 0 200 190" aria-hidden="true"><path d="M0 42h200" stroke="#17121f" stroke-width="6" stroke-dasharray="14 10"/><g stroke="#17121f" stroke-width="5" fill="#fff"><path d="M40 170v24a60 18 0 0 0 120 0v-24M40 134v36a60 18 0 0 0 120 0v-36M40 98v36a60 18 0 0 0 120 0V98M40 76v22a60 18 0 0 0 120 0V76"/><ellipse cx="100" cy="76" rx="60" ry="18" fill="#ff6a4d"/></g></svg></a>
+<a class="c4" href="#pq"><div>PQ Answers<span>Answer quantum security questions</span></div>
+<svg viewBox="0 0 200 150" aria-hidden="true"><rect x="10" y="26" width="120" height="130" fill="#17121f"/><path d="M26 52h60M26 72h84M26 112h70" stroke="#8d79c9" stroke-width="7"/><path d="M26 92h50" stroke="#ffc933" stroke-width="9"/><rect x="92" y="6" width="100" height="150" fill="#fff"/><path d="M108 32h50M108 50h68M108 110h68" stroke="#bcb3d6" stroke-width="7"/><path d="M108 78h60" stroke="#1f3fe0" stroke-width="11"/></svg></a>
+</div></header>
 
-<nav class="wrap">
-  <div class="brand">tool<span class="b">hail</span></div>
-  <div class="nav-links">
-    <a href="#guards">What it stops</a>
-    <a href="#how">How it works</a>
-    <a href="/guide">Guide</a>
-    <a href="https://mcp.toolhail.com/keys" class="btn">Get a free key →</a>
-  </div>
-</nav>
+<style>
+.s{position:relative;view-timeline:--s block;overflow:clip}.s .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(28px,5vw,90px);align-items:center;padding-block:clamp(56px,8vw,110px)}
+.s .g>div{position:relative;z-index:1}.s h2{font-size:clamp(44px,6.6vw,92px);margin-bottom:22px}.s p{max-width:46ch}.s .t{font-size:clamp(20px,1.9vw,25px);line-height:1.38;font-weight:600}.s .st{font-weight:700;margin-bottom:10px;font-size:17px}.s .m{font-size:16px}
+.s.gw{background:var(--coral)}.s.sc{background:var(--cobalt);color:#fff}.s.sl{background:var(--yellow)}.s.pq{background:var(--lilac)}
+.sc .btn{background:#fff;color:#1634c4}.flip .g>div{order:2}
+.s g,.s svg *{transform-box:fill-box}.arm{transform-origin:6.5% 50%}
+@media(max-width:860px){.s .g{grid-template-columns:minmax(0,1fr)}.flip .g>div{order:0}.s svg{max-width:520px;margin:auto}}
+@supports(animation-timeline:--s){@media(prefers-reduced-motion:no-preference){
+.a{animation:linear both;animation-timeline:--s;animation-range:cover 30% cover 65%}
+.far{animation-name:far;animation-range:cover}.near{animation-name:near;animation-range:cover}
+.arm{animation-name:arm;animation-range:cover 42% cover 54%}.call{animation-name:call}.slip{animation-name:slip;animation-range:cover 54% cover 64%}.yes{animation-name:show;animation-range:cover 38% cover 42%}.not{animation-name:hide;animation-range:cover 38% cover 42%}
+.lens{animation-name:lens}.hit{animation-name:hit}.h1{animation-range:cover 36% cover 40%}.h2{animation-range:cover 47% cover 51%}.h3{animation-range:cover 60% cover 64%}
+.coin{animation-name:coin}.k1{animation-range:cover 26% cover 32%}.k2{animation-range:cover 32% cover 38%}.k3{animation-range:cover 38% cover 44%}.k4{animation-range:cover 44% cover 50%}.k5{animation-range:cover 50% cover 56%}.k6{animation-name:over;animation-range:cover 56% cover 66%}
+.win{animation-name:win}.doc{animation-name:doc}.thread{animation-name:thread;animation-range:cover 50% cover 62%;transform-origin:0 50%}
+@media(min-width:861px) and (min-height:620px){
+.s .g{animation:settle linear both;animation-timeline:--s;animation-range:entry 0% entry 100%}@keyframes settle{from{translate:0 min(0px,calc(50% - 43vh))}to{translate:0 0}}
+.s{height:210vh}.pin{position:sticky;top:0;height:100vh;display:grid;align-items:center}.s .g{padding-block:24px}
+.s svg{max-height:82vh}
+.a{animation-range:contain 0% contain 85%}.far,.near{animation-range:cover}
+.arm{animation-range:contain 28% contain 50%}.slip{animation-range:contain 62% contain 85%}.yes,.not{animation-range:contain 20% contain 27%}
+.h1{animation-range:contain 14% contain 22%}.h2{animation-range:contain 40% contain 48%}.h3{animation-range:contain 74% contain 82%}
+.k1{animation-range:contain 0% contain 12%}.k2{animation-range:contain 12% contain 24%}.k3{animation-range:contain 24% contain 36%}.k4{animation-range:contain 36% contain 48%}.k5{animation-range:contain 48% contain 60%}.k6{animation-range:contain 64% contain 85%}
+.thread{animation-range:contain 55% contain 80%}}
+}}
+@keyframes show{from{opacity:0}to{opacity:1}}@keyframes hide{from{opacity:1}to{opacity:0}}@keyframes far{from{transform:translateY(70px)}to{transform:translateY(-70px)}}@keyframes near{from{transform:translateY(190px)}to{transform:translateY(-190px)}}
+@keyframes arm{from{transform:none}to{transform:rotate(-62deg)}}@keyframes call{0%,45%{transform:none}100%{transform:translateX(300px)}}@keyframes slip{from{transform:translateY(-136px)}to{transform:none}}
+@keyframes lens{0%{transform:translate(-170px,-150px)}50%{transform:translate(120px,-30px)}100%{transform:none}}@keyframes hit{from{fill:#5c76f5}to{fill:#ffc933}}
+@keyframes coin{0%{transform:translateY(-420px);opacity:0}25%{opacity:1}100%{transform:none;opacity:1}}@keyframes over{0%{transform:translateY(-220px);opacity:0}30%{opacity:1}60%{transform:translateY(18px)}100%{transform:none}}
+@keyframes win{from{transform:translate(60px,40px)}to{transform:none}}@keyframes doc{from{transform:translate(-110px,130px)}to{transform:none}}@keyframes thread{from{transform:scaleX(0)}to{transform:none}}
+</style>
+<main>
+<section class="s gw" id="gateway"><div class="pin"><div class="w g"><div>
+<h2>Gateway</h2><p class="st">Early access, free API key</p>
+<p class="t">Your agent can call MCP servers you never installed. The gateway checks each call first.</p>
+<p>If a tool’s name looks like a write, such as send, delete or pay, the call is refused until it confirms the write is intended. Every call leaves a receipt.</p>
+<p class="m">The check goes by tool name, so a write hidden behind an innocent name can still get through.</p>
+<a class="btn" href="https://mcp.toolhail.com/keys">Get a free key</a><a class="btn o" href="/gateway">How it works</a></div>
+<svg viewBox="0 0 640 600" role="img" aria-label="A barrier holds back a send_message call, then lifts once the write is confirmed and prints a receipt">
+<circle class="a far" cx="430" cy="210" r="190" fill="#ff8d73"/>
+<g class="a far" fill="#e44f31"><rect x="470" y="250" width="34" height="220"/><rect x="330" y="262" width="160" height="16"/></g>
+<rect x="-2600" y="470" width="5200" height="900" fill="#ee5839"/>
+<g class="a call"><rect x="16" y="352" width="222" height="88" rx="10" fill="#fff"/><text x="38" y="390" font-size="25" fill="#17121f">send_message</text><text x="38" y="420" font-size="18" fill="#6a4a44" class="a yes">write confirmed</text><text x="38" y="420" font-size="18" fill="#b3230b" class="a not" opacity="0">not confirmed</text></g>
+<rect x="286" y="250" width="112" height="250" fill="#17121f"/><rect x="306" y="274" width="72" height="62" fill="#ffe3b0"/>
+<g class="a arm"><rect x="300" y="352" width="330" height="36" fill="#fff"/><path d="M372 352h42l-20 36h-42zM456 352h42l-20 36h-42zM540 352h42l-20 36h-42z" fill="#c22c12"/></g><circle cx="321" cy="370" r="27" fill="#ffc933"/>
+<svg x="298" y="446" width="88" height="140" viewBox="0 0 88 140" style="overflow:hidden"><g class="a slip"><rect width="88" height="132" fill="#fff"/><path d="M14 26h60M14 44h40M14 62h52M14 98h60" stroke="#17121f" stroke-width="6"/></g></svg><rect x="286" y="438" width="112" height="12" fill="#ffc933"/>
+</svg></div></div></section>
 
-<header class="hero wrap">
-  <div>
-    <div class="eyebrow">A guarded MCP gateway</div>
-    <h1>Let your agent use tools <span class="u">you haven't vetted</span>.</h1>
-    <p class="lede">Your agent can find an MCP server for a task and call it without installing anything. ToolHail checks each call before it runs. Anything that looks like a write gets refused unless the call says the write is intended, every call leaves a receipt, and whatever the tool sends back is treated as data, not instructions.</p>
-    <div class="cta-row">
-      <a href="https://mcp.toolhail.com/keys" class="btn primary">Get a free API key</a>
-      <a href="#guards" class="btn">See what it stops</a>
-    </div>
-  </div>
+<section class="s sc flip" id="scout"><div class="pin"><div class="w g"><div>
+<h2>MCP Scout</h2><p class="st">Live on Apify, $0.02 per search</p>
+<p class="t">Describe a task in plain words and get the servers that fit it, ranked.</p>
+<p>Scout searches several MCP registries, removes duplicates, explains each match and gives you setup commands ready to paste.</p>
+<p class="m">Agents can run a similar search free, without a key, through the gateway’s find_mcp_server tool.</p>
+<a class="btn" href="https://apify.com/01010101/mcp-scout">Open MCP Scout</a></div>
+<svg viewBox="0 0 640 600" role="img" aria-label="A lens moves over a field of servers and three of them light up">
+<g class="a far" fill="#3956ec"><circle cx="90" cy="80" r="70"/><circle cx="560" cy="520" r="110"/></g>
+<g fill="#5c76f5"><path d="M40 60h56v56H40zM136 60h56v56h-56zM328 60h56v56h-56zM424 60h56v56h-56zM520 60h56v56h-56zM40 156h56v56H40zM136 156h56v56h-56zM232 156h56v56h-56zM328 156h56v56h-56zM520 156h56v56h-56zM40 252h56v56H40zM232 252h56v56h-56zM328 252h56v56h-56zM424 252h56v56h-56zM136 252h56v56h-56zM520 252h56v56h-56zM40 348h56v56H40zM136 348h56v56h-56zM232 348h56v56h-56zM424 348h56v56h-56zM520 348h56v56h-56zM40 444h56v56H40zM136 444h56v56h-56zM232 444h56v56h-56zM328 444h56v56h-56zM424 444h56v56h-56zM520 444h56v56h-56z"/>
+<path class="a hit h1" fill="#ffc933" d="M232 60h56v56h-56z"/><path class="a hit h2" fill="#ffc933" d="M424 156h56v56h-56z"/><path class="a hit h3" fill="#ffc933" d="M328 348h56v56h-56z"/></g>
+<g class="a lens"><circle cx="356" cy="376" r="104" fill="#ffffff2b" stroke="#fff" stroke-width="22"/><path d="M436 456l104 104" stroke="#fff" stroke-width="40" stroke-linecap="round"/></g>
+</svg></div></div></section>
 
-  <div class="term" role="img" aria-label="Terminal: ToolHail refuses an agent's unconfirmed send_message call, then allows it once the write is confirmed, returning a receipt">
-    <div class="term-bar"><i></i><i></i><i></i><span class="t">agent-session</span></div>
-    <div class="term-body"><span class="who">agent&gt;</span> call_tool slack/send_message { channel: "#general", … }
-<span class="tb">toolhail&gt;</span> <span class="no">POLICY REFUSAL</span> "send_message" looks like a write
-         <span class="dim">nothing ran · nothing billed · policy:true</span>
-<span class="who">agent&gt;</span> <span class="dim">(asks you, you say yes)</span>
-<span class="who">agent&gt;</span> call_tool slack/send_message { …, allowWrite: true }
-<span class="tb">toolhail&gt;</span> <span class="ok">✓</span> sent <span class="dim">· receipt</span> <span class="bill">c_8f2a…</span> <span class="dim">gate: write confirmed</span></div>
-  </div>
-</header>
+<section class="s sl" id="spendleash"><div class="pin"><div class="w g"><div>
+<h2>SpendLeash</h2><p class="st">Open source, with a free hosted plan</p>
+<p class="t">Set a budget for AI agents that pay with x402. A payment over it is refused before anything is signed.</p>
+<p>Cap each payment, set rolling budgets, choose who can be paid, or ask a person to approve large amounts. The hosted plan shares one budget across machines.</p>
+<p class="m">Tested with real payments on a test network, not yet with real money. It can’t stop code that holds your wallet key and signs without it.</p>
+<a class="btn" href="https://spendleash.toolhail.com/">Get the free plan</a></div>
+<svg viewBox="0 0 640 600" role="img" aria-label="Five one-dollar coins stack up to a five-dollar limit and a sixth is held above it">
+<circle class="a far" cx="330" cy="330" r="235" fill="#ffda73"/>
+<g stroke="#17121f" stroke-width="7" fill="#fff"><g class="a coin k1"><path d="M190 490v46a130 36 0 0 0 260 0v-46"/><ellipse cx="320" cy="490" rx="130" ry="36"/></g><g class="a coin k2"><path d="M190 436v46a130 36 0 0 0 260 0v-46"/><ellipse cx="320" cy="436" rx="130" ry="36"/></g><g class="a coin k3"><path d="M190 382v46a130 36 0 0 0 260 0v-46"/><ellipse cx="320" cy="382" rx="130" ry="36"/></g><g class="a coin k4"><path d="M190 328v46a130 36 0 0 0 260 0v-46"/><ellipse cx="320" cy="328" rx="130" ry="36"/></g><g class="a coin k5"><path d="M190 274v46a130 36 0 0 0 260 0v-46"/><ellipse cx="320" cy="274" rx="130" ry="36"/></g></g>
+<g class="a coin k5"><text x="320" y="285" text-anchor="middle" font-size="32" fill="#17121f">$1</text></g>
+<g class="a k6"><g stroke="#17121f" stroke-width="7" fill="#ff6a4d"><path d="M190 88v46a130 36 0 0 0 260 0V88"/><ellipse cx="320" cy="88" rx="130" ry="36"/></g><text x="320" y="99" text-anchor="middle" font-size="30" fill="#17121f">refused</text></g>
+<path d="M20 212h600" stroke="#17121f" stroke-width="9" stroke-dasharray="24 15"/><rect x="478" y="186" width="152" height="52" rx="26" fill="#17121f"/><text x="554" y="221" text-anchor="middle" font-size="26" fill="#fff">$5 limit</text>
+</svg></div></div></section>
 
-<section class="guards wrap" id="guards">
-  <div class="section-label">What it stops, on every call_tool</div>
-  <div class="guard-grid">
-    <div class="guard">
-      <h4>Unasked-for writes</h4>
-      <p>Tools named like <code>create</code>, <code>update</code>, <code>delete</code>, <code>send</code>, <code>pay</code> or <code>deploy</code> are refused unless the call passes <code>allowWrite: true</code>. Reads go through.</p>
-    </div>
-    <div class="guard">
-      <h4>Retry loops</h4>
-      <p>A refusal is flagged <code>policy: true</code> and says why, so your harness can tell a deliberate block from a network error and the agent stops rephrasing the same call.</p>
-    </div>
-    <div class="guard">
-      <h4>Instructions hidden in output</h4>
-      <p>Downstream output has control and ANSI characters stripped and comes back labelled as untrusted data, not something the agent should obey.</p>
-    </div>
-    <div class="guard">
-      <h4>Calls you can't trace</h4>
-      <p>Every call returns a receipt: server, tool, the gate decision, outcome and price. Refused calls get one too.</p>
-    </div>
-    <div class="guard">
-      <h4>Internal network access</h4>
-      <p>Only public HTTPS endpoints are reachable. Loopback, private ranges and cloud metadata addresses are blocked before any connection opens.</p>
-    </div>
-    <div class="guard">
-      <h4>Surprise fees</h4>
-      <p>Pass <code>maxSpendUsd</code> and the call is refused before it runs if ToolHail's fee would exceed it.</p>
-    </div>
-  </div>
+<section class="s pq flip" id="pq"><div class="pin"><div class="w g"><div>
+<h2>PQ Answers</h2><p class="st">Not released yet</p>
+<p class="t">When a customer asks how ready you are for quantum computers, start from your own code.</p>
+<p>Security agencies have published 31 questions for buyers to ask their vendors. PQ Answers runs on your computer and drafts replies, naming the file behind each finding.</p>
+<p class="m">The first version part-drafts 6 of the 31. It is not an audit, and someone who knows your system should check every line.</p>
+<span class="btn o" style="text-decoration:none">Opens at launch</span></div>
+<svg viewBox="0 0 640 600" role="img" aria-label="A highlighted line of code is linked to the matching line in a drafted answer">
+<path class="a far" fill="#b9a0ff" d="M330 30l260 150v300L330 630 70 480V180z"/>
+<g class="a win"><rect x="10" y="60" width="370" height="330" rx="12" fill="#17121f"/><g fill="#6c5b96"><circle cx="38" cy="86" r="7"/><circle cx="60" cy="86" r="7"/><circle cx="82" cy="86" r="7"/></g><path d="M40 134h150M40 168h210M66 202h140M66 304h170M40 338h110" stroke="#8d79c9" stroke-width="11"/><rect x="28" y="226" width="260" height="50" fill="#ffc933"/><text x="44" y="259" font-size="24" fill="#17121f">algorithm: RS256</text></g>
+<g class="a doc"><rect x="318" y="190" width="300" height="390" fill="#fff"/><path d="M346 232h170M346 262h230M346 420h240M346 450h200M346 480h224" stroke="#cfc6e6" stroke-width="11"/><rect x="338" y="296" width="260" height="86" fill="#dfe5ff"/><text x="354" y="331" font-size="22" fill="#17121f">RSA-signed tokens</text><text x="354" y="363" font-size="20" fill="#1634c4">src/login.js:3</text></g>
+<path class="a thread" d="M288 251h12c40 0 0 88 38 88" fill="none" stroke="#ff6a4d" stroke-width="10"/>
+</svg></div></div></section>
+</main>
 
-  <div class="limits">
-    <h4>What it doesn't do yet</h4>
-    <p>The write check goes by tool name. A tool that writes under an innocent name gets through, and on a tool like Google Ads <code>mutate</code>, one name covers a harmless pause and a 10x budget change alike. The real fix is a spend window per account that reads the account's live state, and that isn't built yet.</p>
-    <p>Allowlists, blocklists and per-argument ceilings (for example <code>daily_budget &lt;= 500</code>) exist in the code but are set per gateway, not per caller. Today you get those by running your own copy.</p>
-  </div>
-</section>
-
-<section class="how wrap" id="how">
-  <div class="section-label">How it works</div>
-  <div class="steps">
-    <div class="step">
-      <div class="n">01</div>
-      <h4>Find</h4>
-      <p>The agent describes what it needs. <code>find_mcp_server</code> searches the major MCP registries and returns hosted servers it can call right away. Free, no key.</p>
-    </div>
-    <div class="step">
-      <div class="n">02</div>
-      <h4>Check</h4>
-      <p>The agent calls the tool through <code>call_tool</code>. Before anything runs, ToolHail applies the guards above. A refusal executes nothing and bills nothing.</p>
-    </div>
-    <div class="step">
-      <div class="n">03</div>
-      <h4>Run and record</h4>
-      <p>Allowed calls go out in one hop. The result comes back sanitized, with a receipt you can log or show the user.</p>
-    </div>
-  </div>
-</section>
-
-<section class="tiers wrap" id="tiers">
-  <div class="tier free">
-    <span class="tag">free · discovery</span>
-    <h3>find_mcp_server</h3>
-    <p>Plain-language search across the major MCP registries, deduplicated, with paste-ready setup. No key needed.</p>
-    <code>claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp</code>
-  </div>
-  <div class="tier paid">
-    <span class="tag">early access · guarded calls</span>
-    <h3>call_tool</h3>
-    <p>Needs an API key. Keys are free while ToolHail is early. When you request one, you may get a short email asking what you're building, since that decides what gets built next.</p>
-    <code>call_tool({ url, toolName, args, allowWrite?, maxSpendUsd? })</code>
-    <p style="margin:14px 0 0"><a href="https://mcp.toolhail.com/keys" style="color:var(--gold);text-decoration:none;border-bottom:1px solid var(--gold-dim)">Get a free API key →</a></p>
-  </div>
-</section>
-
-<section class="live wrap">
-  <div>
-    <span class="pulse"><i></i> Also live on the Apify Store</span>
-    <h4>MCP Scout</h4>
-    <p>The discovery engine on its own: plain-language task in, ranked MCP servers with configs out. Pay per search.</p>
-  </div>
-  <a href="https://apify.com/01010101/mcp-scout" class="btn">Open MCP Scout →</a>
-</section>
-
-<footer class="wrap">
-  <span>ToolHail: a guarded MCP gateway for AI agents.</span>
-  <span><a href="/guide">Guide</a> · <a href="https://github.com/toolhail/toolbroker">GitHub</a> · <a href="https://mcp.toolhail.com/mcp">MCP endpoint</a></span>
-  <span>Built on the Model Context Protocol.</span>
-</footer>
-
-</body>
-</html>
+<style>
+#contact{padding-block:clamp(64px,10vw,150px)}#contact h2{font-size:clamp(34px,8.4vw,118px);margin-bottom:34px}#contact h2 a{text-decoration-thickness:.05em;text-underline-offset:.12em}#contact h2 a:hover{color:var(--cobalt)}
+#contact .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 60px}
+footer{background:var(--ink);color:#fff;padding-block:30px;font-size:16px}footer .w{display:flex;flex-wrap:wrap;gap:6px 26px}footer a{padding-block:10px}
+@media(max-width:720px){#contact .two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="contact"><div class="w"><h2><!--email_off--><a href="mailto:hello@toolhail.com">hello@&#8203;toolhail.com</a><!--/email_off--></h2><div class="two">
+<p>Questions, bugs and requests all go to this address. If an AI assistant writes back, the reply says so, and you can ask for a person.</p>
+<p>ToolHail is an independent maker of developer tools in British Columbia, Canada.</p></div></div></section>
+<footer><div class="w"><a href="/gateway">Gateway</a><a href="/guide">Guide</a><a href="https://github.com/toolhail/toolbroker">Gateway source</a><a href="https://mcp.toolhail.com/mcp">MCP endpoint</a></div></footer>
+</body></html>
