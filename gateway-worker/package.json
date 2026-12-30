@@ -8,7 +8,9 @@
     "dev": "wrangler dev",
     "health": "node health.mjs",
     "test:stateless": "node test-stateless.mjs",
-    "issue-key": "node issue-key.mjs"
+    "issue-key": "node issue-key.mjs",
+    "postdeploy": "node declare-change.mjs",
+    "declare": "node declare-change.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
