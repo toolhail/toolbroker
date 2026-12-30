@@ -47,6 +47,34 @@ https://apify.com/01010101/mcp-scout
 3. **Call**: the agent calls the tool via `call_tool`; the guards run first, and a refusal executes and bills nothing.
 4. **Run and record**: allowed calls go out in one hop and come back sanitized, with a receipt.
 
+## Paying with x402
+
+`call_tool` is payable by an agent with no key, no sign-up and no human in the
+loop. The gateway speaks **x402 v2**: the `PAYMENT-REQUIRED` response header
+carries the base64 `PaymentRequired` object, and a client pays by sending a
+signed USDC authorization in `PAYMENT-SIGNATURE` (the older `X-PAYMENT` is
+still accepted, and the 402 body still carries the v1 payload, so v1 clients
+keep working).
+
+The header also advertises the `bazaar` discovery extension as an MCP tool —
+identified by the (`resource.url`, `toolName`) tuple — so a discovery service
+can catalogue the route. The advertised `inputSchema` is read from the live
+tool definition, so it cannot drift from what `tools/list` returns.
+
+Check the payload against Coinbase's validator at any time, no account needed:
+
+```bash
+curl -X POST https://api.cdp.coinbase.com/platform/v2/x402/validate \
+  -H "Content-Type: application/json" \
+  -d '{"resource":"https://mcp.toolhail.com/x402","method":"GET"}'
+```
+
+An MCP transport cannot be live-probed, so that validator always reports
+`valid: false` with `rejectionReason: "transport type mcp cannot be validated
+via live probe"`. Read the `preflight` array instead — every applicable check
+should pass. **Settlement still runs on Base Sepolia**, so the route is not yet
+payable with real funds; see the notes in `gateway-worker/wrangler.jsonc`.
+
 ## Why it exists
 
 An agent's toolset is fixed when you configure it, and the safe default is to keep it small. But real tasks keep needing tools you didn't add. Installing every server you might need means trusting all of them with your agent's full freedom; refusing means the agent gives up. ToolHail is the middle option: the agent can reach a tool nobody vetted in advance, but it can't write without saying so, and every call leaves a trace.

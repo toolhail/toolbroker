@@ -26,6 +26,14 @@ const USDC_DECIMALS = 6;
 // Base Sepolia). Sending v1 or a bare "base" string gets rejected.
 const X402_VERSION = 2;
 
+/** base64 of a JSON object, for the v2 PAYMENT-* headers. */
+function b64json(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
 export function x402Config(env) {
   const payTo = (env?.TOOLHAIL_X402_PAY_TO || "").trim();
   const price = Number(env?.TOOLHAIL_X402_PRICE_USDC ?? env?.TOOLHAIL_FEE_USD ?? 0.02);
@@ -75,7 +83,10 @@ export function challenge(env, { resource, description, error }) {
 }
 
 function decodePaymentHeader(request) {
-  const raw = request.headers.get("x-payment") || request.headers.get("X-PAYMENT");
+  // x402 v2 renamed this header to PAYMENT-SIGNATURE; v1 clients still send
+  // X-PAYMENT. Accept both. (headers.get is case-insensitive, so one spelling
+  // of each is enough - the old "X-PAYMENT" fallback never did anything.)
+  const raw = request.headers.get("payment-signature") || request.headers.get("x-payment");
   if (!raw) return null;
   try {
     return JSON.parse(atob(raw.trim()));
@@ -97,7 +108,7 @@ export async function collectPayment(request, env, { resource, description }) {
   const c = x402Config(env);
   const payload = decodePaymentHeader(request);
   if (!payload) return { paid: false, presented: false };
-  if (payload.__malformed) return { paid: false, presented: true, reason: "X-PAYMENT header is not valid base64 JSON" };
+  if (payload.__malformed) return { paid: false, presented: true, reason: "payment header is not valid base64 JSON - send PAYMENT-SIGNATURE (or X-PAYMENT) as base64-encoded JSON" };
   if (!c.enabled) return { paid: false, presented: true, reason: "this gateway is not configured to accept payments" };
   if (!c.facilitator) {
     // Refuse rather than trust an unverified payment.
@@ -140,8 +151,98 @@ export async function collectPayment(request, env, { resource, description }) {
   return { paid: true, txHash: settle.json.transaction || null, payer: settle.json.payer || null };
 }
 
+/** The v2 PaymentRequired object, for the PAYMENT-REQUIRED header.
+ *
+ *  Kept separate from challenge() on purpose: the body stays v1 for existing
+ *  clients and the facilitator payload is untouched, while the header is
+ *  spec-correct v2. v2 renames maxAmountRequired -> amount and moves the
+ *  resource from accepts[] up to a top-level object.
+ *
+ *  The bazaar extension is what gets a route catalogued by a discovery service
+ *  (CDP Agentic Market is one). For MCP the unique id is the tuple
+ *  (resource.url, input.toolName), so resource.url carries NO #fragment.
+ *  callTool is the live tool definition, passed in from index.js so the
+ *  advertised inputSchema cannot drift from the one tools/list returns.
+ */
+export function challengeV2(env, { description, error, callTool } = {}) {
+  const c = x402Config(env);
+  const input = {
+    type: "mcp",
+    toolName: "call_tool",
+    description: "Proxy one tool call to a remote MCP server, behind pre-execution policy guards.",
+    transport: "streamable-http",
+    inputSchema: callTool?.inputSchema || { type: "object" },
+    example: {
+      url: "https://remote.example.com/mcp",
+      toolName: "get_weather",
+      args: { city: "Vancouver" },
+    },
+  };
+  return {
+    x402Version: X402_VERSION,
+    error: error || "Payment required",
+    resource: {
+      url: "https://mcp.toolhail.com/mcp",
+      description: description || "One guarded tool call proxied to any discovered MCP server",
+      mimeType: "application/json",
+      serviceName: "ToolHail",
+      tags: ["mcp", "gateway", "policy", "agent-tools"],
+    },
+    accepts: [
+      {
+        scheme: "exact",
+        network: c.network,
+        amount: toAtomic(c.priceUsdc), // same helper the v1 path uses
+        asset: c.asset,
+        payTo: c.payTo,
+        maxTimeoutSeconds: 60,
+        extra: { name: c.assetName, version: c.assetVersion },
+      },
+    ],
+    extensions: {
+      bazaar: {
+        info: {
+          input,
+          output: {
+            type: "json",
+            example: {
+              receipt: { outcome: "allowed", gate: "allowed", billed: true, priceUsd: 0.02 },
+              result: { content: [{ type: "text", text: "<the remote tool reply>" }] },
+            },
+          },
+        },
+        schema: {
+          $schema: "https://json-schema.org/draft/2020-12/schema",
+          type: "object",
+          properties: {
+            input: {
+              type: "object",
+              properties: {
+                type: { type: "string", const: "mcp" },
+                toolName: { type: "string" },
+                description: { type: "string" },
+                transport: { type: "string", enum: ["streamable-http", "sse"] },
+                inputSchema: { type: "object" },
+                example: { type: "object" },
+              },
+              required: ["type", "toolName", "inputSchema"],
+              additionalProperties: false,
+            },
+            output: {
+              type: "object",
+              properties: { type: { type: "string" }, example: {} },
+              required: ["type"],
+            },
+          },
+          required: ["input"],
+        },
+      },
+    },
+  };
+}
+
 /** Strict HTTP 402 for non-MCP callers, plus a plain GET description. */
-export async function x402Endpoint(request, env) {
+export async function x402Endpoint(request, env, callTool) {
   const c = x402Config(env);
   const resource = "https://mcp.toolhail.com/mcp#call_tool";
   const description = "One proxied MCP tool call through ToolHail";
@@ -159,7 +260,17 @@ export async function x402Endpoint(request, env) {
   }
   return new Response(JSON.stringify(body), {
     status: 402,
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      // x402 v2 carries PaymentRequired in this header as base64 JSON. The body
+      // is kept as well, for v1 clients. Indexers (CDP Agentic Market among
+      // them) read ONLY the header for v2, so advertising x402Version 2 without
+      // it means the route can never be indexed.
+      "payment-required": b64json(challengeV2(env, { description, error: "Payment required for call_tool", callTool })),
+      // A cross-origin browser client cannot see a non-safelisted header
+      // unless it is named here.
+      "access-control-expose-headers": "payment-required",
+    },
   });
 }
 

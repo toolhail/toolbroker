@@ -17,7 +17,7 @@
 // That removes Durable Objects entirely and keeps the gateway inside the
 // Workers free tier (100k req/day) with every guard intact.
 //
-// Two tools:
+// Three tools:
 //   find_mcp_server (free, no key) — discover the best MCP servers for a task
 //   preflight       (free, no key) — say what call_tool WOULD do, running the
 //                                    same guards without executing anything
@@ -42,7 +42,7 @@ import { callRemote } from "./proxy.js";
 import { reportPaidCall } from "./billing.js";
 
 const SERVER_NAME = "toolhail";
-const SERVER_VERSION = "0.7.0";
+const SERVER_VERSION = "0.8.0";
 // Newest first. We echo back the client's version when we know it, else ours.
 const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -303,7 +303,7 @@ const TOOLS = [
   {
     name: "call_tool",
     description:
-      'Proxy one tool call to a discovered remote MCP server. Paid, two ways: pay per call with x402 — send a signed USDC payment in an X-PAYMENT header, no key and no sign-up — or send an "Authorization: Bearer th_live_..." key from https://mcp.toolhail.com/keys. Call preflight first (free, no key) to see whether a call would be allowed before paying for it. Every call passes pre-execution guards before anything runs: tools on TOOLHAIL_BLOCKED_TOOLS are always refused; when TOOLHAIL_ALLOWED_TOOLS is set (non-empty, no "*") only listed tools may fire; write/mutating-looking tool names are refused unless allowWrite:true is passed or the tool is allowlisted; and TOOLHAIL_ARG_LIMITS can cap specific argument values per tool (e.g. daily_budget<=500) so an allowlisted broad tool still cannot push a value past its ceiling. Any refusal executes nothing and bills nothing, and every receipt records the gate decision.',
+      'Proxy one tool call to a discovered remote MCP server. Paid, two ways: pay per call with x402 — send a signed USDC payment in a PAYMENT-SIGNATURE header (X-PAYMENT is also accepted), no key and no sign-up — or send an "Authorization: Bearer th_live_..." key from https://mcp.toolhail.com/keys. Call preflight first (free, no key) to see whether a call would be allowed before paying for it. Every call passes pre-execution guards before anything runs: tools on TOOLHAIL_BLOCKED_TOOLS are always refused; when TOOLHAIL_ALLOWED_TOOLS is set (non-empty, no "*") only listed tools may fire; write/mutating-looking tool names are refused unless allowWrite:true is passed or the tool is allowlisted; and TOOLHAIL_ARG_LIMITS can cap specific argument values per tool (e.g. daily_budget<=500) so an allowlisted broad tool still cannot push a value past its ceiling. Any refusal executes nothing and bills nothing, and every receipt records the gate decision.',
     inputSchema: {
       type: "object",
       properties: {
@@ -597,7 +597,7 @@ export default {
 
     // Self-serve API keys. call_tool refuses anonymous callers and points them
     // here; without this the paid path is unreachable rather than merely unused.
-    if (url.pathname === "/x402") return await x402Endpoint(request, env);
+    if (url.pathname === "/x402") return await x402Endpoint(request, env, TOOLS.find((t) => t.name === "call_tool"));
 
     if (url.pathname === "/keys" || url.pathname === "/keys/") {
       if (request.method === "OPTIONS") return corsPreflight();

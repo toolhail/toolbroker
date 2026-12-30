@@ -29,7 +29,7 @@ console.log("\n--- protocol ---");
   const b = await json(r);
   check("initialize 200", r.status === 200, `got ${r.status}`);
   check("echoes client protocolVersion", b?.result?.protocolVersion === "2024-11-05", JSON.stringify(b?.result?.protocolVersion));
-  check("serverInfo name/version", b?.result?.serverInfo?.name === "toolhail" && b?.result?.serverInfo?.version === "0.7.0", JSON.stringify(b?.result?.serverInfo));
+  check("serverInfo name/version", b?.result?.serverInfo?.name === "toolhail" && b?.result?.serverInfo?.version === "0.8.0", JSON.stringify(b?.result?.serverInfo));
   check("advertises tools capability", !!b?.result?.capabilities?.tools);
 }
 {
@@ -150,6 +150,49 @@ console.log("\n--- guards still fire (no network reached) ---");
   const r = await worker.fetch(post([{ jsonrpc: "2.0", id: 20, method: "ping" }, { jsonrpc: "2.0", id: 21, method: "tools/list" }]), env, {});
   const b = await json(r);
   check("batch returns array of 2", Array.isArray(b) && b.length === 2, JSON.stringify(b).slice(0, 80));
+}
+
+console.log("\n--- x402 v2 headers (CDP Agentic Market indexing) ---");
+{
+  // The live worker pins these; the suite needs them to reach the paid path.
+  const xenv = {
+    ...env,
+    TOOLHAIL_X402_PAY_TO: "0xe4F1508B35168E76a84Ad3BAa4968Ef7c2D36890",
+    TOOLHAIL_X402_FACILITATOR: "https://www.x402.org/facilitator",
+    TOOLHAIL_X402_NETWORK: "eip155:84532",
+    TOOLHAIL_X402_ASSET: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  };
+  const r = await worker.fetch(new Request("https://mcp.toolhail.com/x402", { method: "GET" }), xenv, {});
+  check("/x402 returns 402", r.status === 402, `got ${r.status}`);
+  const hdr = r.headers.get("payment-required");
+  check("PAYMENT-REQUIRED header present", !!hdr);
+  let decoded = null;
+  try { decoded = JSON.parse(Buffer.from(hdr || "", "base64").toString("utf8")); } catch {}
+  check("header decodes to x402Version 2", decoded?.x402Version === 2, JSON.stringify(decoded || null).slice(0, 60));
+  check("header carries a payTo address", /^0x[0-9a-fA-F]{40}$/.test(decoded?.accepts?.[0]?.payTo || ""), String(decoded?.accepts?.[0]?.payTo));
+  check("header is exposed cross-origin", (r.headers.get("access-control-expose-headers") || "").includes("payment-required"));
+  // The header is v2, the body stays v1 on purpose: v1 clients and the
+  // facilitator both still read the old shape.
+  check("header amount is atomic digits", /^[0-9]+$/.test(decoded?.accepts?.[0]?.amount || ""), String(decoded?.accepts?.[0]?.amount));
+  check("header has no v1 maxAmountRequired", decoded?.accepts?.[0]?.maxAmountRequired === undefined);
+  check("header has a top-level resource.url", /^https:\/\//.test(decoded?.resource?.url || ""), String(decoded?.resource?.url));
+  check("resource.url carries no #fragment", !(decoded?.resource?.url || "").includes("#"), String(decoded?.resource?.url));
+  const bz = decoded?.extensions?.bazaar;
+  check("bazaar extension present", !!bz);
+  check("bazaar input is the mcp variant", bz?.info?.input?.type === "mcp" && bz?.info?.input?.toolName === "call_tool", JSON.stringify(bz?.info?.input?.type));
+  check("bazaar advertises the real inputSchema", !!bz?.info?.input?.inputSchema?.properties?.toolName, JSON.stringify(Object.keys(bz?.info?.input?.inputSchema?.properties || {})));
+  check("bazaar.schema present", !!bz?.schema?.$schema);
+  const body = await json(r);
+  check("body stays v1 for old clients", typeof body?.accepts?.[0]?.maxAmountRequired === "string", String(body?.accepts?.[0]?.maxAmountRequired));
+}
+{
+  // A v2 client sends PAYMENT-SIGNATURE. If that header were ignored, the
+  // refusal would read "neither a payment nor a key" - i.e. never seen.
+  const xenv = { ...env, TOOLHAIL_X402_PAY_TO: "0xe4F1508B35168E76a84Ad3BAa4968Ef7c2D36890", TOOLHAIL_X402_FACILITATOR: "https://www.x402.org/facilitator" };
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 30, method: "tools/call", params: { name: "call_tool", arguments: { url: "https://example.com/mcp", toolName: "noop" } } }, { "payment-signature": "not-base64!!" }), xenv, {});
+  const txt = JSON.stringify(await json(r));
+  check("PAYMENT-SIGNATURE is read, not ignored", !/neither a payment nor a key/.test(txt), txt.slice(0, 90));
+  check("malformed payment is named as such", /not valid base64 JSON/.test(txt), txt.slice(0, 90));
 }
 
 console.log(`\n==== ${pass} passed, ${fail} failed ====`);
