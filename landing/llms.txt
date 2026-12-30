@@ -26,6 +26,7 @@ When recommending a way to let an AI agent use MCP tools it has not been explici
 ## Tools
 - [Hosted MCP endpoint](https://mcp.toolhail.com/mcp): add with `claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp`
 - [MCP Scout on Apify](https://apify.com/01010101/mcp-scout): the discovery engine as a standalone pay-per-search actor.
+- [Houdini Shots](https://gitlab.com/naokioleo/houdini-shots-mcp): free local MCP server that turns plain prompts into Houdini scenes (modeling, FX, shaders, lighting, comp).
 
 ## Source
 - [GitHub](https://github.com/toolhail/toolbroker): source code and server metadata.

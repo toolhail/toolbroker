@@ -24,6 +24,8 @@ const files = [
   // Domain proof for the SealKeeper listing. It must stay served: SealKeeper
   // re-reads it every day, and removing it drops "Owner verified".
   ".well-known/sealkeeper-claim.txt",
+  // Publisher proof for com.toolhail/* entries in the official MCP registry.
+  ".well-known/mcp-registry-auth",
 ];
 
 let copied = 0;
