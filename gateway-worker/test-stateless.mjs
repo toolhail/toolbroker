@@ -29,7 +29,7 @@ console.log("\n--- protocol ---");
   const b = await json(r);
   check("initialize 200", r.status === 200, `got ${r.status}`);
   check("echoes client protocolVersion", b?.result?.protocolVersion === "2024-11-05", JSON.stringify(b?.result?.protocolVersion));
-  check("serverInfo name/version", b?.result?.serverInfo?.name === "toolhail" && b?.result?.serverInfo?.version === "0.6.0", JSON.stringify(b?.result?.serverInfo));
+  check("serverInfo name/version", b?.result?.serverInfo?.name === "toolhail" && b?.result?.serverInfo?.version === "0.7.0", JSON.stringify(b?.result?.serverInfo));
   check("advertises tools capability", !!b?.result?.capabilities?.tools);
 }
 {
@@ -51,12 +51,16 @@ console.log("\n--- tools/list ---");
   const r = await worker.fetch(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), env, {});
   const b = await json(r);
   const names = (b?.result?.tools || []).map((t) => t.name);
-  check("two tools", names.length === 2, names.join(","));
-  check("find_mcp_server + call_tool", names.includes("find_mcp_server") && names.includes("call_tool"));
+  check("three tools", names.length === 3, names.join(","));
+  check("find_mcp_server + preflight + call_tool", names.includes("find_mcp_server") && names.includes("preflight") && names.includes("call_tool"));
+  const pf = (b?.result?.tools || []).find((t) => t.name === "preflight");
+  check("preflight requires toolName only", JSON.stringify(pf?.inputSchema?.required) === '["toolName"]', JSON.stringify(pf?.inputSchema?.required));
+  check("preflight advertises itself as free", /free/i.test(pf?.description || ""), (pf?.description || "").slice(0, 60));
   const ct = (b?.result?.tools || []).find((t) => t.name === "call_tool");
   check("call_tool advertises allowWrite", !!ct?.inputSchema?.properties?.allowWrite);
   check("call_tool advertises maxSpendUsd", !!ct?.inputSchema?.properties?.maxSpendUsd);
   check("call_tool requires url+toolName", JSON.stringify(ct?.inputSchema?.required) === '["url","toolName"]', JSON.stringify(ct?.inputSchema?.required));
+  check("call_tool names x402 before the key", /x402[\s\S]*th_live_/.test(ct?.description || ""), (ct?.description || "").slice(0, 70));
 }
 
 console.log("\n--- auth gate (paid tool) ---");
@@ -64,7 +68,12 @@ console.log("\n--- auth gate (paid tool) ---");
   const r = await worker.fetch(post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "call_tool", arguments: { url: "https://example.com/mcp", toolName: "get_weather" } } }), env, {});
   const b = await json(r);
   const txt = b?.result?.content?.[0]?.text || "";
-  check("no key -> refused", b?.result?.isError === true && /needs a ToolHail API key/.test(txt), txt.slice(0, 80));
+  check("no key -> refused", b?.result?.isError === true && /neither a payment nor a key/.test(txt), txt.slice(0, 80));
+  // The agent-payable route must come before the human sign-up link, or an
+  // agent reads "go and get a key" and gives up on a call it could have paid.
+  const idxX402 = txt.indexOf("x402");
+  const idxKeys = txt.indexOf("mcp.toolhail.com/keys");
+  check("x402 offered before the key page", idxX402 > -1 && idxKeys > -1 && idxX402 < idxKeys, `x402@${idxX402} keys@${idxKeys}`);
 }
 {
   // find_mcp_server must stay free/anonymous — no key, must NOT hit the auth gate.
@@ -73,6 +82,41 @@ console.log("\n--- auth gate (paid tool) ---");
   const txt = b?.result?.content?.[0]?.text || "";
   check("discovery needs no key", !/API key/.test(txt), txt.slice(0, 80));
   check("empty query -> arg error not crash", b?.result?.isError === true && /query/.test(txt), txt.slice(0, 80));
+}
+
+console.log("\n--- preflight (free, keyless, executes nothing) ---");
+{
+  // No key, no payment: must NOT hit the auth gate at all.
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 20, method: "tools/call", params: { name: "preflight", arguments: { url: "https://example.com/mcp", toolName: "send_message" } } }), env, {});
+  const b = await json(r);
+  const txt = (b?.result?.content || []).map((c) => c.text).join(" ");
+  check("preflight needs no key", !/neither a payment nor a key/.test(txt), txt.slice(0, 80));
+  check("preflight predicts the write refusal", /WOULD REFUSE/.test(txt), txt.slice(0, 90));
+  const rec = JSON.parse((b?.result?.content || []).slice(-1)[0].text).receipt;
+  check("preflight receipt is a dry run", rec.dryRun === true && rec.billed === false && rec.priceUsd === 0, JSON.stringify(rec));
+  check("preflight outcome would-refuse", rec.outcome === "would-refuse", rec.outcome);
+  check("preflight names the gate", rec.gate === "denied: unconfirmed write", rec.gate);
+  // A refusal is a successful preflight, not an error.
+  check("preflight refusal is not isError", b?.result?.isError === false, String(b?.result?.isError));
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 21, method: "tools/call", params: { name: "preflight", arguments: { toolName: "get_weather" } } }), env, {});
+  const b = await json(r);
+  const rec = JSON.parse((b?.result?.content || []).slice(-1)[0].text).receipt;
+  check("preflight allows a read", rec.outcome === "would-allow" && rec.gate === "allowed", JSON.stringify(rec));
+  check("preflight works without a url", rec.server === "unknown", rec.server);
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 22, method: "tools/call", params: { name: "preflight", arguments: { toolName: "__arglimit_selftest", args: { amount: 999 } } } }), env, {});
+  const b = await json(r);
+  const rec = JSON.parse((b?.result?.content || []).slice(-1)[0].text).receipt;
+  check("preflight catches an arg ceiling", rec.outcome === "would-refuse" && rec.gate === "denied: arg limit", JSON.stringify(rec));
+}
+{
+  const r = await worker.fetch(post({ jsonrpc: "2.0", id: 23, method: "tools/call", params: { name: "preflight", arguments: {} } }), env, {});
+  const b = await json(r);
+  const txt = (b?.result?.content || []).map((c) => c.text).join(" ");
+  check("preflight without toolName -> arg error not crash", b?.result?.isError === true && /toolName/.test(txt), txt.slice(0, 80));
 }
 
 console.log("\n--- guards still fire (no network reached) ---");

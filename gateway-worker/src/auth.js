@@ -53,9 +53,11 @@ export async function authorize(request, env) {
       ok: false,
       code: "missing_key",
       message:
-        "call_tool needs a ToolHail API key. Discovery (find_mcp_server) is free and needs no key. " +
-        "Get a free key in a few seconds at https://mcp.toolhail.com/keys and send it as an Authorization: Bearer header, e.g.\n" +
-        '  claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp --header "Authorization: Bearer th_live_..."',
+        "call_tool is paid and this call carried neither a payment nor a key. " +
+        "find_mcp_server (discovery) and preflight (check a call without making it) are both free and need no key.\n" +
+        "1. Pay per call with x402 — send a signed USDC payment in an X-PAYMENT header. No key, no sign-up, no human needed. The terms follow below.\n" +
+        "2. Or use an API key — get one at https://mcp.toolhail.com/keys and send it as an Authorization: Bearer header, e.g.\n" +
+        '     claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp --header "Authorization: Bearer th_live_..."',
     };
   }
   if (!key.startsWith(KEY_PREFIX)) {

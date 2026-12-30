@@ -3,7 +3,8 @@
 **A guarded MCP gateway: let your agent use tools you haven't vetted.** ToolHail lets an AI agent find an [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server for a task and call it without installing it, and checks every call before it runs.
 
 - 🔎 **`find_mcp_server`** *(free, no key)*: describe a capability in plain language (`"query a Postgres database"`, `"send a Slack message"`) and get ranked, deduplicated MCP servers from the major registries with setup.
-- 🛡️ **`call_tool`** *(free API key during early access)*: proxy one call to a remote MCP server, behind these guards:
+- 🧪 **`preflight`** *(free, no key)*: ask what `call_tool` **would** do with a tool name and arguments. The same guards run and the same receipt comes back, with `would-allow` or `would-refuse` and the gate that decided. Nothing is executed, nothing is billed, no remote server is contacted.
+- 🛡️ **`call_tool`** *(pay per call with x402 — no key, no sign-up — or a free API key during early access)*: proxy one call to a remote MCP server, behind these guards:
 
 | Guard | What happens |
 |---|---|
@@ -42,8 +43,9 @@ https://apify.com/01010101/mcp-scout
 ## How it works
 
 1. **Find**: the agent asks `find_mcp_server` for a capability and gets hosted servers it can call right away.
-2. **Check**: the agent calls the tool via `call_tool`; the guards run first, and a refusal executes and bills nothing.
-3. **Run and record**: allowed calls go out in one hop and come back sanitized, with a receipt.
+2. **Check** *(optional, free)*: the agent asks `preflight` whether the call would be allowed, and gets the gate decision without paying or executing anything.
+3. **Call**: the agent calls the tool via `call_tool`; the guards run first, and a refusal executes and bills nothing.
+4. **Run and record**: allowed calls go out in one hop and come back sanitized, with a receipt.
 
 ## Why it exists
 
@@ -54,7 +56,7 @@ An agent's toolset is fixed when you configure it, and the safe default is to ke
 | Path | What |
 |------|------|
 | [`apify-mcp-scout/`](apify-mcp-scout/) | MCP Scout — the discovery engine, published on the Apify Store (**live**) |
-| [`gateway-worker/`](gateway-worker/) | Hosted MCP gateway on Cloudflare Workers — `find_mcp_server` + `call_tool` (**live** at `mcp.toolhail.com`) |
+| [`gateway-worker/`](gateway-worker/) | Hosted MCP gateway on Cloudflare Workers — `find_mcp_server` + `preflight` + `call_tool` (**live** at `mcp.toolhail.com`) |
 | [`gateway/`](gateway/) | Reference gateway + Stripe metering + tests |
 | [`landing/`](landing/) | `toolhail.com` site (landing + guide + `llms.txt`) |
 | [`registry/`](registry/) | MCP registry listing metadata (`server.json`) + submission playbook |

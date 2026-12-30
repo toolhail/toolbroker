@@ -19,7 +19,10 @@
 //
 // Two tools:
 //   find_mcp_server (free, no key) — discover the best MCP servers for a task
-//   call_tool       (paid, API key) — proxy a call to a discovered remote MCP
+//   preflight       (free, no key) — say what call_tool WOULD do, running the
+//                                    same guards without executing anything
+//   call_tool       (paid: x402 or  — proxy a call to a discovered remote MCP
+//                    an API key)
 //                             server, behind layered pre-execution guards:
 //                               • SSRF guard + optional egress allowlist (proxy.js)
 //                               • execution gate on WHETHER a tool may fire
@@ -39,7 +42,7 @@ import { callRemote } from "./proxy.js";
 import { reportPaidCall } from "./billing.js";
 
 const SERVER_NAME = "toolhail";
-const SERVER_VERSION = "0.6.0";
+const SERVER_VERSION = "0.7.0";
 // Newest first. We echo back the client's version when we know it, else ours.
 const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -275,9 +278,32 @@ const TOOLS = [
     },
   },
   {
+    name: "preflight",
+    description:
+      'Free, and needs no key and no payment. Asks what call_tool WOULD do with a given tool name and arguments, without calling anything: it runs the same pre-execution guards and returns the same receipt shape, with outcome "would-allow" or "would-refuse" plus the gate that decided and why. Use it to confirm a call is permitted before paying for it, or to find out why one was refused. Nothing is executed, nothing is billed, and no remote server is contacted.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        toolName: { type: "string", description: "Name of the tool you intend to call." },
+        url: { type: "string", description: "Remote MCP server URL, as call_tool would take it. Optional — only its host is echoed back." },
+        args: {
+          type: "object",
+          additionalProperties: true,
+          description: "The arguments you intend to pass. Checked against TOOLHAIL_ARG_LIMITS exactly as call_tool would.",
+        },
+        allowWrite: {
+          type: "boolean",
+          description: "Same meaning as on call_tool: confirms a write/mutating call is intended.",
+        },
+      },
+      required: ["toolName"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "call_tool",
     description:
-      'Proxy one tool call to a discovered remote MCP server (paid — requires an "Authorization: Bearer th_live_..." header). Every call passes pre-execution guards before anything runs: tools on TOOLHAIL_BLOCKED_TOOLS are always refused; when TOOLHAIL_ALLOWED_TOOLS is set (non-empty, no "*") only listed tools may fire; write/mutating-looking tool names are refused unless allowWrite:true is passed or the tool is allowlisted; and TOOLHAIL_ARG_LIMITS can cap specific argument values per tool (e.g. daily_budget<=500) so an allowlisted broad tool still cannot push a value past its ceiling. Any refusal executes nothing and bills nothing, and every receipt records the gate decision.',
+      'Proxy one tool call to a discovered remote MCP server. Paid, two ways: pay per call with x402 — send a signed USDC payment in an X-PAYMENT header, no key and no sign-up — or send an "Authorization: Bearer th_live_..." key from https://mcp.toolhail.com/keys. Call preflight first (free, no key) to see whether a call would be allowed before paying for it. Every call passes pre-execution guards before anything runs: tools on TOOLHAIL_BLOCKED_TOOLS are always refused; when TOOLHAIL_ALLOWED_TOOLS is set (non-empty, no "*") only listed tools may fire; write/mutating-looking tool names are refused unless allowWrite:true is passed or the tool is allowlisted; and TOOLHAIL_ARG_LIMITS can cap specific argument values per tool (e.g. daily_budget<=500) so an allowlisted broad tool still cannot push a value past its ceiling. Any refusal executes nothing and bills nothing, and every receipt records the gate decision.',
     inputSchema: {
       type: "object",
       properties: {
@@ -335,6 +361,53 @@ async function runFindMcpServer(env, a) {
     detail: String(out.results.length),
   });
   return textResult([summary, JSON.stringify(out)]);
+}
+
+// Dry run of the guards: same inputs and same decision path as call_tool, but
+// callRemote is never reached, nothing is billed, and no demand counter moves.
+// A refusal here is a SUCCESSFUL preflight, so isError stays false — "it would
+// be refused" is the answer the caller asked for, not a failure to answer.
+function runPreflight(env, a) {
+  if (typeof a.toolName !== "string" || !a.toolName.trim()) {
+    return textResult(['preflight needs a "toolName" string.'], true);
+  }
+  const { url, toolName, args, allowWrite } = a;
+  const allowedTools = parseEnvList(env?.TOOLHAIL_ALLOWED_TOOLS);
+  const blockedTools = parseEnvList(env?.TOOLHAIL_BLOCKED_TOOLS);
+  let host = "unknown";
+  if (typeof url === "string") {
+    try { host = new URL(url).host; } catch { /* keep unknown */ }
+  }
+
+  const decide = (allow, gate, reason) => {
+    const receipt = {
+      ts: new Date().toISOString(),
+      server: host,
+      tool: toolName,
+      outcome: allow ? "would-allow" : "would-refuse",
+      policy: true,
+      gate,
+      reason: reason ?? null,
+      priceUsd: 0,
+      billed: false,
+      dryRun: true,
+    };
+    return textResult(
+      [
+        allow
+          ? `ToolHail preflight — ${toolName} @ ${host}: call_tool WOULD run this (${gate}). Nothing was executed, nothing was billed, no remote server was contacted.`
+          : `ToolHail preflight — ${toolName} @ ${host}: call_tool WOULD REFUSE this — ${reason}. Nothing was executed, nothing was billed, no remote server was contacted.`,
+        JSON.stringify({ receipt }),
+      ],
+      false
+    );
+  };
+
+  const gate = gateExecution({ toolName, allowWrite, allowedTools, blockedTools });
+  if (!gate.allow) return decide(false, gate.gate, gate.reason);
+  const argCheck = checkArgLimits({ toolName, args, argLimitsRaw: env?.TOOLHAIL_ARG_LIMITS });
+  if (!argCheck.ok) return decide(false, argCheck.gate, argCheck.reason);
+  return decide(true, gate.gate, null);
 }
 
 async function runCallTool(env, a) {
@@ -455,6 +528,13 @@ async function handleMessage(msg, request, env, ctx) {
       if (name === "find_mcp_server") {
         return rpcResult(id, await runFindMcpServer(env, args));
       }
+      if (name === "preflight") {
+        // Free and ungated on purpose, like discovery. The guards are the
+        // product; behind the paywall nobody could watch one work before
+        // paying, so the one thing that makes this gateway different was
+        // invisible to every caller who bounced off the key requirement.
+        return rpcResult(id, runPreflight(env, args));
+      }
       if (name === "call_tool") {
         // Paid tool, two ways to pay: an API key (humans, from /keys) or an
         // x402 payment (agents: no signup, no human in the loop). Discovery
@@ -488,7 +568,7 @@ async function handleMessage(msg, request, env, ctx) {
             track(env, { tool: "call_tool", outcome: "refused", detail: "auth: " + auth.code, feeUsd: 0, billed: false });
             const parts = ["ToolHail: " + auth.message];
             if (x402Config(env).enabled) {
-              parts.push("Or pay per call with x402 - send a signed payment in an X-PAYMENT header. Terms:");
+              parts.push("x402 payment terms for this call:");
               parts.push(JSON.stringify(challenge(env, { resource, description, error: "Payment required for call_tool" })));
             }
             parts.push(JSON.stringify({ receipt: { outcome: "refused", gate: "auth: " + auth.code, policy: true, priceUsd: 0, billed: false } }));
