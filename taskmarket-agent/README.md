@@ -38,4 +38,4 @@ Claude will never handle the private key, sign a transaction, or move funds. Eve
 
 ## Status
 
-Scaffolded 2026-07-17. Installer reviewed & cleared. Waiting on Naoki's funded Base wallet before wiring the worker loop.
+Scaffolded 2026-07-17. Installer reviewed & cleared. Waiting on a funded Base wallet before wiring the worker loop.

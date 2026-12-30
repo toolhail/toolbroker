@@ -11,13 +11,13 @@ Getting ToolHail listed in the registries that AI agents (and the discovery laye
 | Field | Value |
 |-------|-------|
 | **Name** | ToolHail |
-| **Namespace (official registry)** | `io.github.toolhail/gateway` |
+| **Namespace (official registry)** | `com.toolhail/gateway` (domain-verified via toolhail.com) |
 | **Tagline** | The discovery-and-payment layer for AI agents |
 | **Description** | Find the right MCP server for any task and call it — paying per use — without installing anything. `find_mcp_server` searches every major MCP registry and returns ranked, ready-to-use servers; `call_tool` proxies and meters a call to any remote MCP server. |
 | **Remote endpoint** | `https://mcp.toolhail.com/mcp` (Streamable HTTP) |
 | **Transport** | Streamable HTTP (remote, no install) |
-| **Auth** | None to connect; `call_tool` is metered server-side (Stripe) |
-| **Tools** | `find_mcp_server` (free), `call_tool` (paid) |
+| **Auth** | None to connect. `call_tool` is paid: x402 per call (keyless) or an API key. |
+| **Tools** | `find_mcp_server` (free), `preflight` (free), `call_tool` (paid) |
 | **Homepage** | https://toolhail.com |
 | **Guide** | https://toolhail.com/guide |
 | **Repository** | https://github.com/toolhail/toolbroker |
@@ -34,13 +34,24 @@ claude mcp add --transport http toolhail https://mcp.toolhail.com/mcp
 
 ## 1. Official MCP Registry — `registry.modelcontextprotocol.io`
 
-The authoritative source; other registries mirror from it. Uses `server.json` + the `mcp-publisher` CLI with GitHub-verified namespace (`io.github.toolhail/*`, verified because the repo lives under github.com/toolhail).
+The authoritative source; other registries mirror from it. Uses `server.json` + the `mcp-publisher` CLI.
+
+**Namespace is domain-verified, not GitHub-verified.** `com.toolhail/*` is the reverse-DNS form of
+`toolhail.com`, proved by `landing/.well-known/mcp-registry-auth`, which publishes the ed25519
+**public** key. Publishing requires the matching **private** key (64-char hex, never in this repo —
+see the warning below). This deliberately drops the GitHub dependency: the old
+`io.github.toolhail/*` namespace required a GitHub OAuth token, which expired on 2026-12-23.
+
+> **The private key is yours to hold and yours alone.** Keep it outside this repo, pass it only
+> with `--private-key-file`, and never paste it into a chat, a commit, or a CI log. If it is lost,
+> regenerate the pair and republish `.well-known/mcp-registry-auth` with the new public key.
 
 ```bash
 # one-time: install the publisher CLI (see modelcontextprotocol.io/registry docs)
 mcp-publisher init          # generates a schema-current server.json template
 # merge the values from ./server.json in this folder into the generated file
-mcp-publisher login github  # authenticates the io.github.toolhail namespace
+# domain auth: needs the ed25519 private key matching the published public key
+mcp-publisher login http --domain=toolhail.com --private-key-file=/path/to/mcp-key.hex
 mcp-publisher publish
 ```
 

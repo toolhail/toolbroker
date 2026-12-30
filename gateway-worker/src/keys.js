@@ -61,7 +61,7 @@ export async function issueKeyRequest(request, env) {
     /* if the counter is unreadable, fall through rather than block a real user */
   }
   if (used >= MAX_KEYS_PER_IP_PER_DAY) {
-    return json({ error: "That is a lot of keys from one place today. Email naokisato@protonmail.com if you need more." }, 429);
+    return json({ error: "That is a lot of keys from one place today. Email hello@toolhail.com if you need more." }, 429);
   }
 
   const raw = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -141,7 +141,7 @@ export function keysPage() {
 '<div class="key" id="keyout"></div>',
 '<div class="box"><p style="margin:0 0 9px;color:var(--text)">Add it to Claude Code:</p><pre id="cmd"></pre></div>',
 '<div class="box"><p style="margin:0 0 9px;color:var(--text)">Or send it as a header:</p><pre>Authorization: Bearer YOUR_KEY</pre></div>',
-'<p style="margin-top:22px">Questions, or need a higher limit? <a href="mailto:naokisato@protonmail.com">Email me</a>.</p>',
+'<p style="margin-top:22px">Questions, or need a higher limit? <a href="mailto:hello@toolhail.com">Email me</a>.</p>',
 '</div>',
 '<div class="foot">ToolHail &middot; <a href="https://toolhail.com">toolhail.com</a> &middot; <a href="https://toolhail.com/guide">guide</a></div>',
 '</div><script>',

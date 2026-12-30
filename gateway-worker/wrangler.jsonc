@@ -4,7 +4,11 @@
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "mcp.toolhail.com", "custom_domain": true }],
-  "workers_dev": true,
+  // DISABLED 2026-12-30: the workers.dev hostname is <worker>.<account>.workers.dev,
+  // and this account subdomain carries the owner's real name. It was live and
+  // serving (POST /mcp -> 200). Nothing references it; mcp.toolhail.com is the
+  // only intended route. Re-enabling it re-exposes the name.
+  "workers_dev": false,
   // Public config (safe to commit). Secrets (STRIPE_API_KEY) go via `wrangler secret put`.
   "vars": {
     "TOOLHAIL_FEE_USD": "0.02",

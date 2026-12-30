@@ -46,3 +46,10 @@ Thumbs.db
 # health routine output (regenerated daily)
 health-history.log
 **/health-history.log
+
+# Private key material. The registry domain proof publishes only the PUBLIC key
+# (landing/.well-known/mcp-registry-auth); the private half must never be committed.
+mcp-key*
+*.pem
+*.key
+!**/*.pub

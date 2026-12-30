@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.toolhail/gateway",
+  "name": "com.toolhail/gateway",
   "description": "Guarded MCP gateway: find and call MCP servers you never installed. Writes refused by default.",
   "version": "0.8.0",
   "repository": {
