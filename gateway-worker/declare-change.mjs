@@ -15,6 +15,15 @@
 const LISTING = "toolhail.com/mcp-toolhail-com"; // <domain>/<name> from the listing URL
 const ENDPOINT = `https://api.sealkeeper.run/v1/me/listed/${LISTING}/changes/declare`;
 
+// A .env beside this script works too, and is the tidier place for it: the key
+// then exists in one gitignored file instead of in every process this user
+// runs. Node reads .env natively, no dependency. Missing file is fine.
+try {
+  process.loadEnvFile?.(new URL(".env", import.meta.url));
+} catch {
+  /* no .env, or Node older than 20.12 - fall through to the environment */
+}
+
 const key = process.env.SEALKEEPER_API_KEY;
 if (!key) {
   console.log(
